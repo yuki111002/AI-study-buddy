@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/session";
+
+const mockFindDecks = vi.fn();
+const mockFindSessions = vi.fn();
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    studyDeck: { findMany: (...args: unknown[]) => mockFindDecks(...args) },
+    quizSession: { findMany: (...args: unknown[]) => mockFindSessions(...args) },
+  },
+}));
+
+import { GET as dashboardGet } from "@/app/api/dashboard/route";
+
+describe("GET /api/dashboard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rejects unauthenticated requests with 401", async () => {
+    const res = await dashboardGet(new Request("http://localhost/api/dashboard"));
+    expect(res.status).toBe(401);
+  });
+
+  it("computes user stats, saved decks, and recent sessions", async () => {
+    const token = await signSessionToken({
+      userId: "user_1",
+      email: "alex@example.com",
+      name: "Alex",
+    });
+
+    mockFindDecks.mockResolvedValueOnce([
+      {
+        id: "deck_1",
+        title: "Cell Biology",
+        createdAt: new Date("2026-11-28T10:00:00Z"),
+        _count: { questions: 10, sessions: 2 },
+      },
+    ]);
+    mockFindSessions.mockResolvedValueOnce([
+      {
+        id: "sess_1",
+        deckId: "deck_1",
+        score: 8,
+        wrongCount: 2,
+        frustrationScore: 20,
+        peakFrustration: 40,
+        moodState: "annoyed",
+        status: "completed",
+        currentIndex: 10,
+        startedAt: new Date("2026-11-28T10:05:00Z"),
+        completedAt: new Date("2026-11-28T10:15:00Z"),
+        deck: { title: "Cell Biology" },
+      },
+      {
+        id: "sess_2",
+        deckId: "deck_1",
+        score: 6,
+        wrongCount: 4,
+        frustrationScore: 60,
+        peakFrustration: 80,
+        moodState: "frustrated",
+        status: "completed",
+        currentIndex: 10,
+        startedAt: new Date("2026-11-28T11:05:00Z"),
+        completedAt: new Date("2026-11-28T11:15:00Z"),
+        deck: { title: "Cell Biology" },
+      },
+    ]);
+
+    const res = await dashboardGet(
+      new Request("http://localhost/api/dashboard", {
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+      })
+    );
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.user.name).toBe("Alex");
+    expect(data.stats).toEqual({
+      quizzesCompleted: 2,
+      averageScore: 70,
+      peakFrustrationSurvived: 80,
+    });
+    expect(data.decks).toHaveLength(1);
+    expect(data.recentSessions).toHaveLength(2);
+  });
+
+  it("returns zeroed stats for a new user with no completed quizzes", async () => {
+    const token = await signSessionToken({
+      userId: "user_new",
+      email: "new@example.com",
+      name: "Newbie",
+    });
+    mockFindDecks.mockResolvedValueOnce([]);
+    mockFindSessions.mockResolvedValueOnce([]);
+
+    const res = await dashboardGet(
+      new Request("http://localhost/api/dashboard", {
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+      })
+    );
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.stats).toEqual({
+      quizzesCompleted: 0,
+      averageScore: 0,
+      peakFrustrationSurvived: 0,
+    });
+  });
+});
