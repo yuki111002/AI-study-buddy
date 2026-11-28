@@ -265,6 +265,10 @@ describe("Google OAuth API routes", () => {
       expect(created?.passwordHash).toBeNull();
 
       const setCookies = getSetCookies(res);
+      const sessionCookie = setCookies.find((c) =>
+        c.startsWith(`${SESSION_COOKIE_NAME}=`)
+      );
+      expect(sessionCookie).toContain("Max-Age=604800");
       const sessionToken = extractCookieValue(setCookies, SESSION_COOKIE_NAME);
       expect(sessionToken).toBeTruthy();
       const payload = await verifySessionToken(sessionToken ?? "");

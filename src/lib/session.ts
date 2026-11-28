@@ -31,7 +31,7 @@ export async function signSessionToken(
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
+    .setExpirationTime("7d")
     .sign(getJwtSecret());
 }
 

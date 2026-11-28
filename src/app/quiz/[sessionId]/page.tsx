@@ -69,6 +69,14 @@ interface AnswerFeedback {
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 
+function isPhoneViewport(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(max-width: 767px)").matches
+  );
+}
+
 export default function QuizPage() {
   const params = useParams<{ sessionId: string }>();
   const router = useRouter();
@@ -92,6 +100,7 @@ export default function QuizPage() {
   const [closingExitModal, setClosingExitModal] = useState(false);
   const exitCloseTimerRef = useRef<number | null>(null);
   const stayInQuizBtnRef = useRef<HTMLButtonElement | null>(null);
+  const buddySectionRef = useRef<HTMLDivElement | null>(null);
 
   const openExitModal = useCallback(
     (href: string, origin: "origin-top" | "origin-top-right") => {
@@ -163,6 +172,14 @@ export default function QuizPage() {
     void loadSession();
     return () => stop();
   }, [loadSession, stop]);
+
+  useEffect(() => {
+    if (!feedback || !isPhoneViewport()) return;
+    buddySectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [feedback]);
 
   async function handleSelectOption(optionIndex: number) {
     if (!quiz?.currentQuestion || feedback || submitting || loading || submitLockRef.current) {
@@ -283,11 +300,17 @@ export default function QuizPage() {
       );
       setFeedback(null);
       setPendingIndex(null);
+      if (isPhoneViewport()) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       return;
     }
     await loadSession();
     setFeedback(null);
     setPendingIndex(null);
+    if (isPhoneViewport()) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   const frustrationScore = quiz?.session.frustrationScore ?? 0;
@@ -633,7 +656,7 @@ export default function QuizPage() {
           </div>
 
           {/* Below question card on mobile, right companion column on lg+ desktop */}
-          <div className="mt-6 lg:mt-0 lg:min-w-0">
+          <div ref={buddySectionRef} className="mt-6 lg:mt-0 lg:min-w-0">
             <CornerBuddy
               mood={visualMood}
               isSpeaking={isSpeaking}

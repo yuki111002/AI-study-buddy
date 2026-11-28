@@ -351,4 +351,111 @@ describe("QuizPage fast feedback & instant next question", () => {
       "animate-icon-swap"
     );
   });
+
+  it("auto-scrolls to CornerBuddy on phone (<768px) after answering and back to top on Next Question, without scrolling on tablet/desktop", async () => {
+    const scrollIntoViewMock = vi.fn();
+    const scrollToMock = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoViewMock,
+    });
+    Object.defineProperty(window, "scrollTo", {
+      configurable: true,
+      value: scrollToMock,
+    });
+
+    const makeAnswerResponse = () =>
+      new Response(
+        JSON.stringify({
+          isCorrect: true,
+          correctIndex: 1,
+          explanation: "Published in Ghent in 1891.",
+          buddyLine: "Clean hit!",
+          frustrationScore: 0,
+          peakFrustration: 0,
+          moodState: "chill",
+          visualMood: "happy",
+          score: 1,
+          wrongCount: 0,
+          currentIndex: 1,
+          isCompleted: false,
+          nextQuestion: {
+            id: "q_2",
+            orderIndex: 1,
+            prompt: "Who is the wealthy jeweler in the novel?",
+            options: ["Basilio", "Simoun", "Isagani", "Padre Damaso"],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+
+    // 1. Phone viewport (<768px) -> auto-scrolls to CornerBuddy on feedback and back to top on Next Question
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(INITIAL_QUIZ_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(makeAnswerResponse());
+
+    const { unmount } = render(<QuizPage />);
+    const ghentBtn = await screen.findByRole("button", { name: /Ghent/i });
+    fireEvent.click(ghentBtn);
+
+    await waitFor(() => {
+      expect(scrollIntoViewMock).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Next Question/i }));
+    expect(scrollToMock).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+    unmount();
+
+    // 2. Tablet / desktop viewport (>=768px) -> NO auto-scroll
+    scrollIntoViewMock.mockClear();
+    scrollToMock.mockClear();
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(INITIAL_QUIZ_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(makeAnswerResponse());
+
+    render(<QuizPage />);
+    const ghentDesktopBtn = await screen.findByRole("button", { name: /Ghent/i });
+    fireEvent.click(ghentDesktopBtn);
+
+    await waitFor(() => {
+      expect(ghentDesktopBtn).toHaveAttribute("data-state", "correct");
+    });
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Next Question/i }));
+    expect(scrollToMock).not.toHaveBeenCalled();
+  });
 });

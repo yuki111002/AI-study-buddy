@@ -86,6 +86,7 @@ describe("auth API routes", () => {
     const setCookie = res.headers.get("set-cookie") ?? "";
     expect(setCookie).toContain(`${SESSION_COOKIE_NAME}=`);
     expect(setCookie.toLowerCase()).toContain("httponly");
+    expect(setCookie).toContain("Max-Age=604800");
 
     const dup = await registerPost(
       new Request("http://localhost/api/auth/register", {
@@ -133,7 +134,9 @@ describe("auth API routes", () => {
       })
     );
     expect(okLogin.status).toBe(200);
-    const cookieHeader = (okLogin.headers.get("set-cookie") ?? "").split(";")[0];
+    const loginSetCookie = okLogin.headers.get("set-cookie") ?? "";
+    expect(loginSetCookie).toContain("Max-Age=604800");
+    const cookieHeader = loginSetCookie.split(";")[0];
 
     const meUnauth = await meGet(new Request("http://localhost/api/auth/me"));
     expect(meUnauth.status).toBe(401);

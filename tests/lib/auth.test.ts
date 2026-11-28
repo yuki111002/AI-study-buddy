@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SignJWT } from "jose";
+import { SignJWT, decodeJwt } from "jose";
 import {
   SESSION_COOKIE_NAME,
   getRequestUser,
+  getSessionCookieOptions,
   hashPassword,
   parseCookieValue,
   signSessionToken,
@@ -89,5 +90,24 @@ describe("auth helpers", () => {
       })
     );
     expect(user).toBeNull();
+  });
+
+  it("issues 7-day persistent HTTP-only cookie options and 7-day JWT expiration", async () => {
+    const SEVEN_DAYS_SECONDS = 60 * 60 * 24 * 7;
+    const opts = getSessionCookieOptions();
+    expect(opts.httpOnly).toBe(true);
+    expect(opts.sameSite).toBe("lax");
+    expect(opts.path).toBe("/");
+    expect(opts.maxAge).toBe(SEVEN_DAYS_SECONDS);
+
+    const token = await signSessionToken({
+      userId: "user_7d",
+      email: "daily@example.com",
+      name: "Daily Learner",
+    });
+    const decoded = decodeJwt(token);
+    expect(typeof decoded.iat).toBe("number");
+    expect(typeof decoded.exp).toBe("number");
+    expect((decoded.exp ?? 0) - (decoded.iat ?? 0)).toBe(SEVEN_DAYS_SECONDS);
   });
 });
