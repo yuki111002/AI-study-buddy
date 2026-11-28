@@ -78,28 +78,28 @@ export function AppNav({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-2 px-3.5 py-3 sm:gap-5 sm:px-8 sm:py-4 lg:px-12">
+    <header className="sticky top-0 z-30 w-full border-b border-border bg-card/90 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-2 px-4 py-3 sm:gap-5 sm:px-8 sm:py-4 lg:px-12">
         <Link
           href="/dashboard"
-          className="inline-flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap text-base font-bold text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-2.5 sm:text-lg"
+          className="inline-flex min-w-0 items-center gap-2 text-base font-bold tracking-tight text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-2.5 sm:text-lg"
         >
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary sm:h-9 sm:w-9">
             <BookOpen className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </span>
-          <span>StudyBuddy</span>
+          <span className="truncate">StudyBuddy</span>
         </Link>
 
         <nav
           aria-label="Main navigation"
-          className="flex shrink-0 items-center gap-2 sm:gap-5"
+          className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-4 lg:gap-5"
         >
           <Link
             href="/dashboard"
-            className="inline-flex min-h-11 min-w-10 shrink-0 items-center justify-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5"
+            className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex"
           >
             <LayoutDashboard className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Dashboard</span>
+            <span>Dashboard</span>
           </Link>
 
           <Link
@@ -117,7 +117,7 @@ export function AppNav({
               aria-label="Settings"
               aria-haspopup="true"
               aria-expanded={menuOpen}
-              className="inline-flex min-h-11 min-w-10 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-card px-2.5 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer sm:px-3.5"
+              className="inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-card px-2.5 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer sm:px-3.5"
             >
               <Settings className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <span className="hidden sm:inline">Settings</span>
@@ -126,7 +126,7 @@ export function AppNav({
             {menuOpen && (
               <div
                 aria-label="Settings menu"
-                className="absolute right-0 z-50 mt-2.5 w-72 max-w-[calc(100vw-1.75rem)] rounded-2xl border border-border bg-card p-4 shadow-xl"
+                className="absolute right-0 z-50 mt-2.5 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-card p-4 shadow-xl"
               >
                 <div className="border-b border-border pb-3">
                   <p className="truncate text-sm font-bold text-foreground">

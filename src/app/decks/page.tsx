@@ -90,22 +90,22 @@ export default function DecksPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav userName={data?.user.name} userEmail={data?.user.email} />
 
-      <main className="mx-auto w-full max-w-[1600px] space-y-8 px-6 py-10 sm:px-8 lg:px-12">
-        <div className="mb-8 flex flex-col items-start gap-3">
+      <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:space-y-8 sm:px-8 sm:py-10 lg:px-12">
+        <div className="flex min-w-0 flex-col items-start gap-3">
           <Link
             href="/dashboard"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 py-1 text-sm font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             Back to Dashboard
           </Link>
-          <div className="space-y-1.5">
-            <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight text-foreground">
-              <Layers className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
-              <span>All Saved Study Decks</span>
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <Layers className="h-6 w-6 shrink-0 text-primary sm:h-7 sm:w-7" aria-hidden="true" />
+              <span className="min-w-0 break-words">All Saved Study Decks</span>
             </h1>
             <p className="text-sm text-muted-foreground">
               Retake any saved 10-question deck instantly or generate 10 fresh questions from your topic.
@@ -196,10 +196,10 @@ export default function DecksPage() {
                   return (
                     <li
                       key={deck.id}
-                      className="flex flex-col justify-between gap-5 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-7"
+                      className="flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:gap-5 sm:p-7"
                     >
                       <div className="min-w-0">
-                        <h2 className="text-base leading-snug font-bold text-foreground break-words">
+                        <h2 className="text-base leading-snug font-bold text-foreground [overflow-wrap:anywhere]">
                           {deck.title}
                         </h2>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">

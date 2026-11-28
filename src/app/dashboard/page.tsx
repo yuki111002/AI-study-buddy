@@ -113,12 +113,12 @@ export default function DashboardPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav userName={data?.user.name} userEmail={data?.user.email} />
 
       <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:space-y-8 sm:px-8 sm:py-10 lg:px-12">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {data ? `Hey ${data.user.name}, ready to study?` : "Your Study Dashboard"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -154,7 +154,7 @@ export default function DashboardPage() {
             {/* Stats Row */}
             <section
               aria-label="Study statistics"
-              className="grid gap-4 sm:grid-cols-3 sm:gap-6"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6"
             >
               <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
                 <div className="flex items-center justify-between gap-3">
@@ -194,12 +194,12 @@ export default function DashboardPage() {
             </section>
 
             {/* Saved Decks & Recent Attempts */}
-            <div className="grid gap-5 sm:gap-6 lg:grid-cols-2">
-              <section className="min-w-0 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-7">
-                <div className="mb-4 flex items-center justify-between gap-2 sm:mb-5">
-                  <h2 className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap text-base font-bold text-foreground sm:text-lg">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2">
+              <section className="min-w-0 max-w-full rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-7">
+                <div className="mb-4 flex min-w-0 items-center justify-between gap-2 sm:mb-5">
+                  <h2 className="inline-flex min-w-0 flex-1 items-center gap-2 text-base font-bold text-foreground sm:text-lg">
                     <Layers className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" aria-hidden="true" />
-                    Saved Study Decks
+                    <span className="truncate">Saved Study Decks</span>
                   </h2>
                   <Link
                     href="/decks"
@@ -260,10 +260,10 @@ export default function DashboardPage() {
                       return (
                         <li
                           key={deck.id}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 sm:gap-4 sm:p-5"
+                          className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 sm:gap-4 sm:p-5"
                         >
-                          <div className="min-w-0 flex-1 basis-44 sm:basis-56">
-                            <p className="leading-snug font-bold text-foreground break-words">
+                          <div className="min-w-0 flex-1 basis-40 sm:basis-56">
+                            <p className="leading-snug font-bold text-foreground [overflow-wrap:anywhere]">
                               {deck.title}
                             </p>
                             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
@@ -326,11 +326,11 @@ export default function DashboardPage() {
                 )}
               </section>
 
-              <section className="min-w-0 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-7">
-                <div className="mb-4 flex items-center justify-between gap-2 sm:mb-5">
-                  <h2 className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap text-base font-bold text-foreground sm:text-lg">
+              <section className="min-w-0 max-w-full rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-7">
+                <div className="mb-4 flex min-w-0 items-center justify-between gap-2 sm:mb-5">
+                  <h2 className="inline-flex min-w-0 flex-1 items-center gap-2 text-base font-bold text-foreground sm:text-lg">
                     <BookOpen className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" aria-hidden="true" />
-                    Recent Quiz Attempts
+                    <span className="truncate">Recent Quiz Attempts</span>
                   </h2>
                   <Link
                     href="/attempts"
@@ -358,13 +358,13 @@ export default function DashboardPage() {
                         ? `/results/${session.id}`
                         : `/quiz/${session.id}`;
                       return (
-                        <li key={session.id}>
+                        <li key={session.id} className="min-w-0">
                           <Link
                             href={href}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 transition hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:p-5"
+                            className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 transition hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:p-5"
                           >
-                            <div className="min-w-0 flex-1 basis-44 sm:basis-52">
-                              <p className="leading-snug font-bold text-foreground break-words">
+                            <div className="min-w-0 flex-1 basis-40 sm:basis-52">
+                              <p className="leading-snug font-bold text-foreground [overflow-wrap:anywhere]">
                                 {session.deckTitle}
                               </p>
                               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">

@@ -29,7 +29,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen antialiased bg-background text-foreground selection:bg-primary/20">
+      <body className="min-h-screen w-full overflow-x-clip antialiased bg-background text-foreground selection:bg-primary/20">
         {children}
       </body>
     </html>
