@@ -116,9 +116,9 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-background">
       <AppNav userName={data?.user.name} userEmail={data?.user.email} />
 
-      <main className="mx-auto w-full max-w-[1600px] space-y-8 px-6 py-10 sm:px-8 lg:px-12">
-        <div className="mb-8 space-y-1.5">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+      <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:space-y-8 sm:px-8 sm:py-10 lg:px-12">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {data ? `Hey ${data.user.name}, ready to study?` : "Your Study Dashboard"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -154,38 +154,38 @@ export default function DashboardPage() {
             {/* Stats Row */}
             <section
               aria-label="Study statistics"
-              className="grid gap-6 sm:grid-cols-3"
+              className="grid gap-4 sm:grid-cols-3 sm:gap-6"
             >
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Quizzes Completed
                   </span>
-                  <Trophy className="h-5 w-5 text-primary" aria-hidden="true" />
+                  <Trophy className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 </div>
                 <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.quizzesCompleted}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Average Score
                   </span>
-                  <Award className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+                  <Award className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
                 </div>
                 <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.averageScore}%
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Peak Frustration Survived
                   </span>
-                  <Flame className="h-5 w-5 text-rose-600" aria-hidden="true" />
+                  <Flame className="h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
                 </div>
                 <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.peakFrustrationSurvived}%
@@ -194,19 +194,19 @@ export default function DashboardPage() {
             </section>
 
             {/* Saved Decks & Recent Attempts */}
-            <div className="grid gap-6 lg:grid-cols-2">
-              <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
-                <div className="mb-5 flex items-center justify-between gap-4">
-                  <h2 className="inline-flex items-center gap-2 text-lg font-bold text-foreground">
-                    <Layers className="h-5 w-5 text-primary" aria-hidden="true" />
+            <div className="grid gap-5 sm:gap-6 lg:grid-cols-2">
+              <section className="min-w-0 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-7">
+                <div className="mb-4 flex items-center justify-between gap-2 sm:mb-5">
+                  <h2 className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap text-base font-bold text-foreground sm:text-lg">
+                    <Layers className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" aria-hidden="true" />
                     Saved Study Decks
                   </h2>
                   <Link
                     href="/decks"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-1.5 sm:px-3 sm:text-sm"
                   >
                     See more
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </Link>
                 </div>
 
@@ -260,9 +260,9 @@ export default function DashboardPage() {
                       return (
                         <li
                           key={deck.id}
-                          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-background p-4 sm:p-5"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 sm:gap-4 sm:p-5"
                         >
-                          <div className="min-w-0 flex-1 basis-56">
+                          <div className="min-w-0 flex-1 basis-44 sm:basis-56">
                             <p className="leading-snug font-bold text-foreground break-words">
                               {deck.title}
                             </p>
@@ -274,14 +274,14 @@ export default function DashboardPage() {
                               </span>
                             </div>
                           </div>
-                          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                          <div className="flex max-w-full flex-wrap items-center gap-2">
                             <button
                               type="button"
                               disabled={Boolean(busyAction)}
                               onClick={() =>
                                 void handleDeckAction(deck.id, "retake")
                               }
-                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 sm:px-3.5"
                             >
                               {isRetaking ? (
                                 <Loader2
@@ -303,7 +303,7 @@ export default function DashboardPage() {
                               onClick={() =>
                                 void handleDeckAction(deck.id, "regenerate")
                               }
-                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-bold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 sm:px-3.5"
                             >
                               {isRegenerating ? (
                                 <Loader2
@@ -326,18 +326,18 @@ export default function DashboardPage() {
                 )}
               </section>
 
-              <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
-                <div className="mb-5 flex items-center justify-between gap-4">
-                  <h2 className="inline-flex items-center gap-2 text-lg font-bold text-foreground">
-                    <BookOpen className="h-5 w-5 text-primary" aria-hidden="true" />
+              <section className="min-w-0 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-7">
+                <div className="mb-4 flex items-center justify-between gap-2 sm:mb-5">
+                  <h2 className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap text-base font-bold text-foreground sm:text-lg">
+                    <BookOpen className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" aria-hidden="true" />
                     Recent Quiz Attempts
                   </h2>
                   <Link
                     href="/attempts"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-1.5 sm:px-3 sm:text-sm"
                   >
                     See more
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </Link>
                 </div>
 
@@ -351,7 +351,7 @@ export default function DashboardPage() {
                     </p>
                   </div>
                 ) : (
-                  <ul className="space-y-3.5">
+                  <ul className="space-y-3">
                     {data.recentSessions.slice(0, 3).map((session) => {
                       const isDone = session.status === "completed";
                       const href = isDone
@@ -361,9 +361,9 @@ export default function DashboardPage() {
                         <li key={session.id}>
                           <Link
                             href={href}
-                            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-background p-4 sm:p-5 transition hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 transition hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:p-5"
                           >
-                            <div className="min-w-0 flex-1 basis-52">
+                            <div className="min-w-0 flex-1 basis-44 sm:basis-52">
                               <p className="leading-snug font-bold text-foreground break-words">
                                 {session.deckTitle}
                               </p>

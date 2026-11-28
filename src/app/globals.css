@@ -94,6 +94,12 @@
   --font-sans: var(--font-body);
 }
 
+html,
+body {
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
