@@ -1,0 +1,371 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Loader2,
+  XCircle,
+} from "lucide-react";
+import { AppNav } from "@/components/AppNav";
+import { CornerBuddy } from "@/components/CornerBuddy";
+import { FrustrationMeter } from "@/components/FrustrationMeter";
+import { useBuddyVoice } from "@/hooks/useBuddyVoice";
+import type { BuddyVisualMood, MoodState } from "@/lib/frustration";
+
+interface QuizStateResponse {
+  session: {
+    id: string;
+    deckId: string;
+    currentIndex: number;
+    frustrationScore: number;
+    peakFrustration: number;
+    moodState: MoodState;
+    wrongCount: number;
+    score: number;
+    status: string;
+  };
+  deckTitle: string;
+  totalQuestions: number;
+  currentQuestion: {
+    id: string;
+    orderIndex: number;
+    prompt: string;
+    options: string[];
+  } | null;
+}
+
+interface AnswerFeedback {
+  isCorrect: boolean;
+  correctIndex: number;
+  selectedIndex: number;
+  explanation: string;
+  buddyLine: string;
+  frustrationScore: number;
+  peakFrustration: number;
+  moodState: MoodState;
+  visualMood: BuddyVisualMood;
+  score: number;
+  wrongCount: number;
+  currentIndex: number;
+  isCompleted: boolean;
+}
+
+const OPTION_LETTERS = ["A", "B", "C", "D"];
+
+export default function QuizPage() {
+  const params = useParams<{ sessionId: string }>();
+  const router = useRouter();
+  const sessionId = params.sessionId;
+
+  const [quiz, setQuiz] = useState<QuizStateResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
+  const [visualMood, setVisualMood] = useState<BuddyVisualMood>("chill");
+  const [dialogue, setDialogue] = useState(
+    "Alright, eyes on the question. Show me you actually read your notes!"
+  );
+
+  const { speak, stop, isSpeaking, muted, toggleMute } = useBuddyVoice();
+
+  const loadSession = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/quiz/${encodeURIComponent(sessionId)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? "Unable to load quiz session.");
+      }
+      const data = (await res.json()) as QuizStateResponse;
+      if (data.session.status === "completed" || !data.currentQuestion) {
+        router.replace(`/results/${sessionId}`);
+        return;
+      }
+      setQuiz(data);
+      setVisualMood(data.session.moodState);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load quiz.");
+    } finally {
+      setLoading(false);
+    }
+  }, [router, sessionId]);
+
+  useEffect(() => {
+    void loadSession();
+    return () => stop();
+  }, [loadSession, stop]);
+
+  async function handleSelectOption(optionIndex: number) {
+    if (!quiz?.currentQuestion || feedback || submitting) return;
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/quiz/${encodeURIComponent(sessionId)}/answer`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            questionId: quiz.currentQuestion.id,
+            selectedIndex: optionIndex,
+          }),
+        }
+      );
+      const data = (await res.json()) as Partial<AnswerFeedback> & {
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Failed to submit answer.");
+      }
+
+      const fullFeedback: AnswerFeedback = {
+        isCorrect: Boolean(data.isCorrect),
+        correctIndex: data.correctIndex ?? 0,
+        selectedIndex: optionIndex,
+        explanation: data.explanation ?? "",
+        buddyLine: data.buddyLine ?? "",
+        frustrationScore: data.frustrationScore ?? 0,
+        peakFrustration: data.peakFrustration ?? 0,
+        moodState: data.moodState ?? "chill",
+        visualMood: data.visualMood ?? "chill",
+        score: data.score ?? quiz.session.score,
+        wrongCount: data.wrongCount ?? quiz.session.wrongCount,
+        currentIndex: data.currentIndex ?? quiz.session.currentIndex + 1,
+        isCompleted: Boolean(data.isCompleted),
+      };
+
+      setFeedback(fullFeedback);
+      setVisualMood(fullFeedback.visualMood);
+      setDialogue(fullFeedback.buddyLine);
+      setQuiz((prev) =>
+        prev
+          ? {
+              ...prev,
+              session: {
+                ...prev.session,
+                frustrationScore: fullFeedback.frustrationScore,
+                peakFrustration: fullFeedback.peakFrustration,
+                moodState: fullFeedback.moodState,
+                score: fullFeedback.score,
+                wrongCount: fullFeedback.wrongCount,
+                status: fullFeedback.isCompleted ? "completed" : "in_progress",
+              },
+            }
+          : prev
+      );
+
+      void speak(
+        fullFeedback.buddyLine,
+        fullFeedback.frustrationScore,
+        fullFeedback.visualMood
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not grade answer.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleNext() {
+    stop();
+    if (feedback?.isCompleted) {
+      router.push(`/results/${sessionId}`);
+      return;
+    }
+    setFeedback(null);
+    await loadSession();
+  }
+
+  const frustrationScore = quiz?.session.frustrationScore ?? 0;
+  const moodState: MoodState = quiz?.session.moodState ?? "chill";
+  const questionNumber = quiz?.currentQuestion
+    ? quiz.currentQuestion.orderIndex + 1
+    : 1;
+  const totalQuestions = quiz?.totalQuestions ?? 10;
+
+  return (
+    <div className="min-h-screen bg-background pb-56">
+      <AppNav />
+
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
+        {loading && !quiz && (
+          <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
+            <span>Loading your quiz...</span>
+          </div>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-semibold text-destructive"
+          >
+            <span>{error}</span>
+            <Link
+              href="/dashboard"
+              className="rounded-xl bg-card px-3 py-2 text-xs font-bold text-foreground"
+            >
+              Back to Dashboard
+            </Link>
+          </div>
+        )}
+
+        {quiz?.currentQuestion && (
+          <div className="space-y-5">
+            {/* Quiz Header + Progress */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold tracking-wide text-primary uppercase">
+                  {quiz.deckTitle}
+                </p>
+                <h1 className="text-2xl font-bold text-foreground">
+                  Question {questionNumber} of {totalQuestions}
+                </h1>
+              </div>
+              <div className="rounded-xl border border-border bg-card px-3.5 py-2 text-sm font-bold text-foreground">
+                Score: <span className="text-primary">{quiz.session.score}</span>/
+                {totalQuestions}
+              </div>
+            </div>
+
+            {/* Question Progress Bar */}
+            <div
+              role="progressbar"
+              aria-label="Quiz progress"
+              aria-valuemin={1}
+              aria-valuemax={totalQuestions}
+              aria-valuenow={questionNumber}
+              className="h-2.5 w-full overflow-hidden rounded-full bg-border"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-all duration-300"
+                style={{ width: `${(questionNumber / totalQuestions) * 100}%` }}
+              />
+            </div>
+
+            {/* Frustration Meter */}
+            <FrustrationMeter score={frustrationScore} mood={moodState} />
+
+            {/* Question Card */}
+            <section className="rounded-3xl border border-border bg-card p-6 shadow-md sm:p-8">
+              <h2 className="text-xl leading-snug font-bold text-foreground sm:text-2xl">
+                {quiz.currentQuestion.prompt}
+              </h2>
+
+              <div className="mt-6 space-y-3">
+                {quiz.currentQuestion.options.map((option, idx) => {
+                  const isPicked = feedback?.selectedIndex === idx;
+                  const isRightAnswer = feedback?.correctIndex === idx;
+
+                  let buttonClasses =
+                    "border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted";
+                  if (feedback) {
+                    if (isRightAnswer) {
+                      buttonClasses =
+                        "border-emerald-500 bg-emerald-50 text-emerald-950";
+                    } else if (isPicked && !feedback.isCorrect) {
+                      buttonClasses =
+                        "border-destructive bg-red-50 text-red-950";
+                    } else {
+                      buttonClasses =
+                        "border-border bg-background/60 text-muted-foreground opacity-75";
+                    }
+                  }
+
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={Boolean(feedback) || submitting}
+                      onClick={() => void handleSelectOption(idx)}
+                      className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left text-base font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                        !feedback && !submitting ? "cursor-pointer" : "cursor-default"
+                      } ${buttonClasses}`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-sm font-bold text-primary shadow-xs">
+                          {OPTION_LETTERS[idx]}
+                        </span>
+                        <span>{option}</span>
+                      </span>
+
+                      {feedback && isRightAnswer && (
+                        <CheckCircle2
+                          className="h-5 w-5 shrink-0 text-emerald-600"
+                          aria-label="Correct answer"
+                        />
+                      )}
+                      {feedback && isPicked && !feedback.isCorrect && (
+                        <XCircle
+                          className="h-5 w-5 shrink-0 text-destructive"
+                          aria-label="Wrong answer"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {submitting && (
+                <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-primary">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Pip is checking your answer...
+                </div>
+              )}
+
+              {feedback && (
+                <div
+                  className={`mt-6 rounded-2xl border p-4 sm:p-5 ${
+                    feedback.isCorrect
+                      ? "border-emerald-200 bg-emerald-50/70"
+                      : "border-rose-200 bg-rose-50/70"
+                  }`}
+                >
+                  <p
+                    className={`text-sm font-bold ${
+                      feedback.isCorrect ? "text-emerald-800" : "text-rose-800"
+                    }`}
+                  >
+                    {feedback.isCorrect
+                      ? "Correct! Frustration -10"
+                      : "Not quite! Frustration +20"}
+                  </p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-foreground">
+                    {feedback.explanation}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handleNext()}
+                    className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                  >
+                    {feedback.isCompleted ? "See Final Results" : "Next Question"}
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+
+      {/* Fixed Bottom-Right Corner Mascot */}
+      <CornerBuddy
+        mood={visualMood}
+        isSpeaking={isSpeaking}
+        dialogue={dialogue}
+        frustrationScore={frustrationScore}
+        muted={muted}
+        onToggleMute={toggleMute}
+        variant="fixed"
+      />
+    </div>
+  );
+}

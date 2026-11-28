@@ -1,0 +1,279 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Flame,
+  LayoutDashboard,
+  Loader2,
+  PlusCircle,
+  Trophy,
+  Volume2,
+  XCircle,
+} from "lucide-react";
+import { AppNav } from "@/components/AppNav";
+import { CornerBuddy } from "@/components/CornerBuddy";
+import { useBuddyVoice } from "@/hooks/useBuddyVoice";
+import type { BuddyVisualMood } from "@/lib/frustration";
+
+interface ResultsResponse {
+  sessionId: string;
+  deckId: string;
+  deckTitle: string;
+  status: string;
+  score: number;
+  wrongCount: number;
+  totalQuestions: number;
+  frustrationScore: number;
+  peakFrustration: number;
+  moodState: string;
+  closingReaction: {
+    mood: BuddyVisualMood;
+    line: string;
+  };
+  attempts: Array<{
+    id: string;
+    questionId: string;
+    orderIndex: number;
+    prompt: string;
+    options: string[];
+    selectedIndex: number;
+    correctIndex: number;
+    isCorrect: boolean;
+    frustrationAfter: number;
+    moodAfter: string;
+    buddyLine: string;
+    explanation: string;
+  }>;
+}
+
+export default function ResultsPage() {
+  const params = useParams<{ sessionId: string }>();
+  const sessionId = params.sessionId;
+
+  const [results, setResults] = useState<ResultsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const { speak, stop, isSpeaking, muted, toggleMute } = useBuddyVoice();
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(
+          `/api/quiz/${encodeURIComponent(sessionId)}/results`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(body.error ?? "Unable to load results.");
+        }
+        const data = (await res.json()) as ResultsResponse;
+        if (active) {
+          setResults(data);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load results.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [sessionId, stop]);
+
+  const percent = results
+    ? Math.round((results.score / results.totalQuestions) * 100)
+    : 0;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <AppNav />
+
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:py-10">
+        {loading && (
+          <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
+            <span>Loading your quiz review...</span>
+          </div>
+        )}
+
+        {error && !loading && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-sm font-semibold text-destructive"
+          >
+            {error}
+          </div>
+        )}
+
+        {results && !loading && (
+          <div className="space-y-8">
+            {/* Summary Banner */}
+            <section className="grid items-center gap-6 rounded-3xl border border-border bg-card p-6 shadow-xl sm:p-8 lg:grid-cols-2">
+              <div>
+                <p className="text-xs font-bold tracking-wide text-primary uppercase">
+                  Quiz Complete · {results.deckTitle}
+                </p>
+                <h1 className="mt-1 text-3xl font-bold text-foreground sm:text-4xl">
+                  You scored {results.score}/{results.totalQuestions} ({percent}%)
+                </h1>
+
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-border bg-background p-4">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                      <Trophy className="h-4 w-4 text-primary" aria-hidden="true" />
+                      Final Score
+                    </span>
+                    <p className="mt-1 text-2xl font-bold text-foreground">
+                      {results.score}/{results.totalQuestions}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-border bg-background p-4">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                      <Flame className="h-4 w-4 text-rose-600" aria-hidden="true" />
+                      Peak Frustration
+                    </span>
+                    <p className="mt-1 text-2xl font-bold text-foreground">
+                      {results.peakFrustration}%
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void speak(
+                        results.closingReaction.line,
+                        results.peakFrustration,
+                        results.closingReaction.mood
+                      )
+                    }
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-muted px-4 py-2 text-sm font-bold text-foreground transition hover:bg-primary/10 cursor-pointer"
+                  >
+                    <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Hear Closing Reaction
+                  </button>
+                  <Link
+                    href="/create"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary"
+                  >
+                    <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                    New Quiz
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-sm font-bold text-foreground transition hover:bg-muted"
+                  >
+                    <LayoutDashboard className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Dashboard
+                  </Link>
+                </div>
+              </div>
+
+              <div className="flex justify-center">
+                <CornerBuddy
+                  mood={results.closingReaction.mood}
+                  isSpeaking={isSpeaking}
+                  dialogue={results.closingReaction.line}
+                  frustrationScore={results.peakFrustration}
+                  muted={muted}
+                  onToggleMute={toggleMute}
+                  variant="inline"
+                />
+              </div>
+            </section>
+
+            {/* Question-by-Question Review */}
+            <section aria-label="Question-by-question review" className="space-y-4">
+              <h2 className="text-2xl font-bold text-foreground">
+                Question-by-Question Review
+              </h2>
+
+              {results.attempts.length === 0 ? (
+                <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+                  No answers recorded yet for this session.
+                </div>
+              ) : (
+                results.attempts.map((attempt) => (
+                  <article
+                    key={attempt.id}
+                    className="rounded-2xl border border-border bg-card p-5 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h3 className="text-base font-bold text-foreground">
+                        {attempt.orderIndex + 1}. {attempt.prompt}
+                      </h3>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+                          attempt.isCorrect
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-rose-100 text-rose-800"
+                        }`}
+                      >
+                        {attempt.isCorrect ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Correct
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            Missed · Frustration {attempt.frustrationAfter}%
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                      <div className="rounded-xl bg-background p-3">
+                        <span className="text-xs font-bold text-muted-foreground uppercase">
+                          Your Answer
+                        </span>
+                        <p
+                          className={`mt-0.5 font-semibold ${
+                            attempt.isCorrect ? "text-emerald-700" : "text-destructive"
+                          }`}
+                        >
+                          {attempt.options[attempt.selectedIndex] ?? "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-background p-3">
+                        <span className="text-xs font-bold text-muted-foreground uppercase">
+                          Correct Answer
+                        </span>
+                        <p className="mt-0.5 font-semibold text-emerald-700">
+                          {attempt.options[attempt.correctIndex] ?? "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 rounded-xl border border-border bg-muted/60 p-3.5 text-sm">
+                      <p className="font-semibold text-foreground">
+                        <span className="text-primary">Explanation:</span>{" "}
+                        {attempt.explanation}
+                      </p>
+                      <p className="mt-1.5 text-xs italic text-muted-foreground">
+                        Pip said: &ldquo;{attempt.buddyLine}&rdquo;
+                      </p>
+                    </div>
+                  </article>
+                ))
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
