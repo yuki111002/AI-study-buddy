@@ -41,6 +41,10 @@ describe("CreateQuizPage staged loading feedback", () => {
     expect(status).toHaveTextContent(/Reading your notes/i);
     expect(status).toHaveTextContent(/0s/i);
 
+    const progressFill = status.querySelector(".origin-left") as HTMLElement | null;
+    expect(progressFill).toBeInTheDocument();
+    expect(progressFill?.style.transform).toMatch(/^scaleX\(/);
+
     await act(async () => {
       vi.advanceTimersByTime(4000);
     });

@@ -102,6 +102,7 @@ describe("CornerBuddy mascot component", () => {
 
     const text = screen.getByText("Here is a detailed explanation of the concept.");
     expect(text.className).toContain("text-left");
+    expect(text.className).toContain("max-w-[65ch]");
     expect(text.className).not.toContain("text-justify");
 
     const minimizeBtn = screen.getByRole("button", { name: /minimize pip/i });
@@ -218,5 +219,48 @@ describe("CornerBuddy mascot component", () => {
     const dialogueEl = screen.getByText("Ready to study!");
     expect(dialogueEl.className).toContain("lg:max-h-none");
     expect(dialogueEl.className).toContain("lg:overflow-visible");
+  });
+
+  it("limits shake animation to meltdown only, anchors bubble origin to avatar, and crossfades control icons", () => {
+    const { rerender } = render(
+      <CornerBuddy
+        mood="frustrated"
+        isSpeaking={false}
+        dialogue="Keep focusing!"
+        frustrationScore={60}
+        muted={false}
+        onToggleMute={vi.fn()}
+        variant="sidebar"
+      />
+    );
+
+    expect(screen.getByTestId("corner-buddy-avatar").className).not.toContain(
+      "animate-buddy-shake"
+    );
+
+    const statusBubble = screen.getByRole("status");
+    expect(statusBubble.className).toContain("origin-bottom-right");
+    expect(statusBubble.className).toContain("lg:origin-top");
+
+    const muteBtn = screen.getByRole("button", { name: /mute buddy voice/i });
+    expect(muteBtn.className).toContain("active:scale-[0.97]");
+    expect(muteBtn.className).toContain("duration-150");
+    expect(muteBtn.querySelectorAll(".icon-crossfade-layer")).toHaveLength(2);
+    expect(muteBtn.querySelectorAll(".icon-crossfade-active")).toHaveLength(1);
+
+    rerender(
+      <CornerBuddy
+        mood="meltdown"
+        isSpeaking={false}
+        dialogue="MAYDAY!"
+        frustrationScore={90}
+        muted={true}
+        onToggleMute={vi.fn()}
+        variant="sidebar"
+      />
+    );
+    expect(screen.getByTestId("corner-buddy-avatar").className).toContain(
+      "animate-buddy-shake"
+    );
   });
 });

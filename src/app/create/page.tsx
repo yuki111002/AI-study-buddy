@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Check, FileText, Loader2, Sparkles, Upload, X } from "lucide-react";
+import { Check, FileText, Loader2, Upload, X } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 
 const MAX_CLIENT_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (fits under Vercel's 4.5 MB request body limit)
@@ -11,6 +11,7 @@ const GENERATION_STAGES = [
   "Crafting 10 questions...",
   "Waking up your study buddy...",
 ] as const;
+const QUIZ_SLOTS = Array.from({ length: 10 }, (_, idx) => idx);
 
 function getStageIndex(elapsedSeconds: number): number {
   if (elapsedSeconds < 4) return 0;
@@ -40,6 +41,7 @@ function CreateQuizContent() {
 
   const activeStageIndex = getStageIndex(elapsedSeconds);
   const activeStageLabel = GENERATION_STAGES[activeStageIndex];
+  const hasSource = notes.trim().length > 0 || file !== null;
 
   function handleFileChange(nextFile: File | null) {
     setError(null);
@@ -115,202 +117,223 @@ function CreateQuizContent() {
     <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav />
 
-      <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-10">
-        <div className="rounded-3xl border border-border bg-card p-4 shadow-xl sm:p-6">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            10-Question Pilot
-          </span>
-          <h1 className="mt-3 text-3xl font-bold text-foreground">
-            Create a New AI Quiz
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Enter a topic and paste study notes or upload a <code>.txt</code> /{" "}
-            <code>.pdf</code> file (up to 4 MB). We&apos;ll generate exactly 10
-            multiple-choice questions and start your session.
-          </p>
-
-          {error && (
-            <div
-              role="alert"
-              className="mt-5 break-words [overflow-wrap:anywhere] rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
-            >
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-            <div>
-              <label
-                htmlFor="quiz-topic"
-                className="mb-1.5 block text-sm font-bold text-foreground"
-              >
-                Topic Title
-              </label>
-              <input
-                id="quiz-topic"
-                type="text"
-                maxLength={120}
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="e.g., Cellular Respiration, TCP/IP Networking, Philippine History"
-                className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+      <main className="mx-auto w-full max-w-3xl px-4 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-8">
+        <div className="overflow-hidden rounded-[12px] border border-border bg-card">
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-10 gap-1 border-b border-border bg-muted/50 px-6 py-3 sm:px-8"
+          >
+            {QUIZ_SLOTS.map((slot) => (
+              <span
+                key={slot}
+                className={`h-1 rounded-[2px] transition-colors duration-200 ease-out ${
+                  generating
+                    ? slot <= activeStageIndex * 3 + 2
+                      ? "bg-primary"
+                      : "bg-border"
+                    : slot === 0
+                      ? "bg-primary"
+                      : slot === 1 && hasSource
+                        ? "bg-primary/60"
+                        : "bg-border"
+                }`}
               />
-            </div>
+            ))}
+          </div>
 
-            <div>
-              <label
-                htmlFor="quiz-notes"
-                className="mb-1.5 block text-sm font-bold text-foreground"
-              >
-                Paste Study Notes
-              </label>
-              <textarea
-                id="quiz-notes"
-                rows={7}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Paste your lecture summary, bullet points, definitions, or reviewer text here..."
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-3 text-base leading-relaxed text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
-              />
-            </div>
-
-            <div>
-              <span className="mb-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-bold text-foreground">
-                <span>Or Upload Study File</span>
-                <span className="whitespace-nowrap text-xs font-semibold text-muted-foreground">
-                  (.txt or .pdf, max 4 MB)
-                </span>
+          <div className="p-6 sm:p-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h1 className="text-balance text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground">
+                Create a new quiz
+              </h1>
+              <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                10 questions
               </span>
-              <input
-                ref={fileInputRef}
-                id="quiz-file"
-                type="file"
-                accept=".txt,.pdf,text/plain,application/pdf"
-                onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
-                className="sr-only"
-              />
-
-              {file ? (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-3.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <FileText
-                      className="h-5 w-5 shrink-0 text-primary"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-sm font-bold text-foreground">
-                      {file.name}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Remove uploaded file"
-                    onClick={() => {
-                      setFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = "";
-                    }}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              ) : (
-                <label
-                  htmlFor="quiz-file"
-                  className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-border bg-muted/50 px-4 py-5 text-center transition hover:border-primary/50 hover:bg-muted"
-                >
-                  <Upload className="h-6 w-6 text-primary" aria-hidden="true" />
-                  <span className="text-sm font-bold text-foreground">
-                    Click to choose a .txt or .pdf file
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Parsed in memory on the server — never stored on disk
-                  </span>
-                </label>
-              )}
             </div>
+            <p className="mt-2 max-w-[65ch] text-pretty text-sm leading-relaxed text-muted-foreground">
+              Add a topic and paste study notes or attach a <code>.txt</code> /{" "}
+              <code>.pdf</code> file (up to 4 MB).
+            </p>
 
-            <button
-              type="submit"
-              disabled={generating}
-              className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 text-base font-bold text-on-primary shadow-md transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:cursor-wait disabled:opacity-80"
-            >
-              {generating ? (
-                <>
-                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                  <span>{activeStageLabel}</span>
-                  <span className="ml-1 rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold tabular-nums">
-                    {elapsedSeconds}s
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-5 w-5" aria-hidden="true" />
-                  Generate 10-Question Quiz
-                </>
-              )}
-            </button>
-
-            {generating && (
+            {error && (
               <div
-                role="status"
-                aria-live="polite"
-                className="rounded-2xl border border-primary/20 bg-primary/5 p-4"
+                role="alert"
+                className="animate-bubble-in mt-5 break-words [overflow-wrap:anywhere] rounded-[8px] border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm font-medium text-destructive"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-primary">
-                  <span>{activeStageLabel}</span>
-                  <span className="tabular-nums text-muted-foreground">
-                    {elapsedSeconds}s elapsed
-                  </span>
-                </div>
-                <p className="mt-1 text-pretty text-xs leading-relaxed font-medium text-muted-foreground">
-                  This usually takes around{" "}
-                  <span className="whitespace-nowrap">30 to 60 seconds...</span>
-                </p>
-                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
-                  <div
-                    className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-                    style={{
-                      width: `${Math.min(94, 14 + Math.round((elapsedSeconds / 45) * 78))}%`,
-                    }}
-                  />
-                </div>
-                <ol className="mt-3 space-y-1.5 text-xs">
-                  {GENERATION_STAGES.map((stage, idx) => {
-                    const isDone = idx < activeStageIndex;
-                    const isCurrent = idx === activeStageIndex;
-                    return (
-                      <li
-                        key={stage}
-                        className={`flex items-center gap-2 ${
-                          isCurrent
-                            ? "font-bold text-foreground"
-                            : isDone
-                              ? "font-semibold text-emerald-700"
-                              : "text-muted-foreground"
-                        }`}
-                      >
-                        {isDone ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                        ) : isCurrent ? (
-                          <Loader2
-                            className="h-3.5 w-3.5 animate-spin text-primary"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <span
-                            className="inline-block h-2 w-2 rounded-full bg-border mx-[3px]"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>{stage}</span>
-                      </li>
-                    );
-                  })}
-                </ol>
+                {error}
               </div>
             )}
-          </form>
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+              <div>
+                <label
+                  htmlFor="quiz-topic"
+                  className="mb-2 block text-sm font-medium text-foreground"
+                >
+                  Topic Title
+                </label>
+                <input
+                  id="quiz-topic"
+                  type="text"
+                  maxLength={120}
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder="Cellular Respiration, TCP/IP Networking, Philippine History"
+                  className="min-h-11 w-full rounded-[8px] border border-border bg-background px-3 py-2 text-base font-normal text-foreground placeholder:text-muted-foreground/70 transition-colors duration-150 ease-out focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quiz-notes"
+                  className="mb-2 block text-sm font-medium text-foreground"
+                >
+                  Paste Study Notes
+                </label>
+                <textarea
+                  id="quiz-notes"
+                  rows={7}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Paste lecture summary, definitions, or reviewer text..."
+                  className="w-full rounded-[8px] border border-border bg-background px-3 py-2.5 text-base leading-relaxed font-normal text-foreground placeholder:text-muted-foreground/70 transition-colors duration-150 ease-out focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25"
+                />
+              </div>
+
+              <div>
+                <span className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium text-foreground">
+                  <span>Or upload study file</span>
+                  <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">
+                    (.txt or .pdf, max 4 MB)
+                  </span>
+                </span>
+                <input
+                  ref={fileInputRef}
+                  id="quiz-file"
+                  type="file"
+                  accept=".txt,.pdf,text/plain,application/pdf"
+                  onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
+                  className="sr-only"
+                />
+
+                {file ? (
+                  <div className="flex items-center justify-between gap-3 rounded-[8px] border border-primary/35 bg-primary/5 p-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FileText
+                        className="h-4 w-4 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {file.name}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Remove uploaded file"
+                      onClick={() => {
+                        setFile(null);
+                        if (fileInputRef.current) fileInputRef.current.value = "";
+                      }}
+                      className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-[6px] text-muted-foreground transition duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    htmlFor="quiz-file"
+                    className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[8px] border border-border bg-background px-4 py-5 text-center transition duration-150 ease-out hover:border-primary/50 hover:bg-muted/50 active:scale-[0.99]"
+                  >
+                    <Upload className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                    <span className="text-sm font-medium text-foreground">
+                      Choose a .txt or .pdf file
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      Parsed in memory on the server — never stored on disk
+                    </span>
+                  </label>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={generating}
+                className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-[8px] bg-primary px-4 py-3 text-sm font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:cursor-wait disabled:opacity-80"
+              >
+                {generating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>{activeStageLabel}</span>
+                    <span className="ml-1 rounded-[6px] bg-white/20 px-2 py-0.5 text-xs font-medium tabular-nums">
+                      {elapsedSeconds}s
+                    </span>
+                  </>
+                ) : (
+                  <span>Generate 10-Question Quiz</span>
+                )}
+              </button>
+
+              {generating && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="animate-bubble-in rounded-[8px] border border-border bg-background p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-foreground">
+                    <span>{activeStageLabel}</span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {elapsedSeconds}s elapsed
+                    </span>
+                  </div>
+                  <p className="mt-1 text-pretty text-xs leading-relaxed text-muted-foreground">
+                    This usually takes around{" "}
+                    <span className="whitespace-nowrap">30 to 60 seconds...</span>
+                  </p>
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-[2px] bg-border">
+                    <div
+                      className="h-full w-full origin-left rounded-[2px] bg-primary transition-transform duration-300 ease-in-out"
+                      style={{
+                        transform: `scaleX(${Math.min(0.94, 0.14 + (elapsedSeconds / 45) * 0.78)})`,
+                      }}
+                    />
+                  </div>
+                  <ol className="mt-3 space-y-1.5 text-xs">
+                    {GENERATION_STAGES.map((stage, idx) => {
+                      const isDone = idx < activeStageIndex;
+                      const isCurrent = idx === activeStageIndex;
+                      return (
+                        <li
+                          key={stage}
+                          className={`flex items-center gap-2 font-medium ${
+                            isCurrent
+                              ? "text-foreground"
+                              : isDone
+                                ? "text-success"
+                                : "text-muted-foreground"
+                          }`}
+                        >
+                          {isDone ? (
+                            <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                          ) : isCurrent ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin text-primary"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <span
+                              className="mx-[3px] inline-block h-2 w-2 rounded-full bg-border"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>{stage}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              )}
+            </form>
+          </div>
         </div>
       </main>
     </div>
@@ -321,7 +344,7 @@ export default function CreateQuizPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
+        <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
           Loading...
         </div>
       }

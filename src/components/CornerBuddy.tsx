@@ -27,37 +27,37 @@ const MOOD_META: Record<
 > = {
   chill: {
     label: "Chill",
-    badgeClass: "bg-violet-100 text-violet-800 border-violet-200",
+    badgeClass: "mood-badge-chill bg-violet-100 text-violet-800 border-violet-200",
     bodyFill: "#C4B5FD",
     cheekFill: "#F9A8D4",
   },
   happy: {
     label: "Hyped",
-    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    badgeClass: "mood-badge-happy bg-success-surface text-success border-success-border",
     bodyFill: "#A7F3D0",
     cheekFill: "#FDA4AF",
   },
   annoyed: {
     label: "Annoyed",
-    badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
+    badgeClass: "mood-badge-annoyed bg-amber-100 text-amber-800 border-amber-200",
     bodyFill: "#FDE68A",
     cheekFill: "#FDBA74",
   },
   stressed: {
     label: "Stressed",
-    badgeClass: "bg-orange-100 text-orange-800 border-orange-200",
+    badgeClass: "mood-badge-stressed bg-orange-100 text-orange-800 border-orange-200",
     bodyFill: "#FDBA74",
     cheekFill: "#FB7185",
   },
   frustrated: {
     label: "Frustrated",
-    badgeClass: "bg-rose-100 text-rose-800 border-rose-200",
+    badgeClass: "mood-badge-frustrated bg-rose-100 text-rose-800 border-rose-200",
     bodyFill: "#FDA4AF",
     cheekFill: "#EF4444",
   },
   meltdown: {
     label: "Meltdown",
-    badgeClass: "bg-red-100 text-red-900 border-red-300",
+    badgeClass: "mood-badge-meltdown bg-red-100 text-red-900 border-red-300",
     bodyFill: "#FCA5A5",
     cheekFill: "#DC2626",
   },
@@ -270,24 +270,28 @@ export function CornerBuddy({
   const trimmedDialogue = dialogue?.trim() ?? "";
   const hasDialogue = trimmedDialogue.length > 0;
   const isMinimized = hasDialogue && minimizedDialogue === trimmedDialogue;
+  const isBubbleOpen = hasDialogue && !isMinimized;
   const animationClass = isSpeaking
     ? "animate-buddy-talk"
-    : mood === "meltdown" || mood === "frustrated"
+    : mood === "meltdown"
       ? "animate-buddy-shake"
       : "animate-buddy-float";
 
   const isSidebar = variant === "sidebar";
+  const bubbleOriginClass = isSidebar
+    ? "origin-bottom-right lg:origin-top"
+    : "origin-bottom-right";
   const wrapperClass =
     variant === "fixed"
       ? "relative flex w-full flex-col items-stretch gap-2 lg:fixed lg:bottom-6 lg:right-6 lg:z-40 lg:w-full lg:max-w-sm lg:items-end"
       : isSidebar
-        ? "relative flex w-full flex-col items-stretch gap-2 lg:sticky lg:top-24 lg:flex-col-reverse lg:items-center lg:gap-5 lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-6 lg:shadow-md"
+        ? "relative flex w-full flex-col items-stretch gap-2 lg:sticky lg:top-24 lg:flex-col-reverse lg:items-center lg:gap-5 lg:rounded-[12px] lg:border lg:border-border lg:bg-card lg:p-6"
         : "flex w-full flex-col items-center gap-3 sm:items-end";
 
   const headerControls = (
     <div className="flex items-center justify-between gap-2">
       <span
-        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold transition-colors duration-200 ${meta.badgeClass}`}
+        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold transition-colors duration-200 ease-out ${meta.badgeClass}`}
       >
         {buddyName} · {meta.label}
       </span>
@@ -304,26 +308,44 @@ export function CornerBuddy({
                 : `Minimize ${buddyName}'s message`
             }
             aria-expanded={!isMinimized}
-            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-muted text-foreground transition-all duration-200 hover:bg-primary/10 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-muted text-foreground transition duration-150 ease-out hover:bg-primary/10 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
           >
-            {isMinimized ? (
-              <ChevronUp className="h-4 w-4 text-primary" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            )}
+            <span className="relative inline-flex h-4 w-4 items-center justify-center">
+              <ChevronUp
+                className={`icon-crossfade-layer h-4 w-4 text-primary ${
+                  isMinimized ? "icon-crossfade-active" : "icon-crossfade-inactive"
+                }`}
+                aria-hidden="true"
+              />
+              <ChevronDown
+                className={`icon-crossfade-layer h-4 w-4 text-muted-foreground ${
+                  !isMinimized ? "icon-crossfade-active" : "icon-crossfade-inactive"
+                }`}
+                aria-hidden="true"
+              />
+            </span>
           </button>
         )}
         <button
           type="button"
           onClick={onToggleMute}
           aria-label={muted ? "Unmute buddy voice" : "Mute buddy voice"}
-          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-muted text-foreground transition-all duration-200 hover:bg-primary/10 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-muted text-foreground transition duration-150 ease-out hover:bg-primary/10 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
         >
-          {muted ? (
-            <VolumeX className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          ) : (
-            <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
-          )}
+          <span className="relative inline-flex h-4 w-4 items-center justify-center">
+            <VolumeX
+              className={`icon-crossfade-layer h-4 w-4 text-muted-foreground ${
+                muted ? "icon-crossfade-active" : "icon-crossfade-inactive"
+              }`}
+              aria-hidden="true"
+            />
+            <Volume2
+              className={`icon-crossfade-layer h-4 w-4 text-primary ${
+                !muted ? "icon-crossfade-active" : "icon-crossfade-inactive"
+              }`}
+              aria-hidden="true"
+            />
+          </span>
         </button>
       </div>
     </div>
@@ -332,39 +354,39 @@ export function CornerBuddy({
   return (
     <aside aria-label="Study buddy mascot" className={wrapperClass}>
       {/* Speech Bubble (hidden when dialogue is empty or minimized) */}
-      {hasDialogue && !isMinimized ? (
-        <div
-          key={trimmedDialogue}
-          role="status"
-          aria-live="polite"
-          className={`animate-bubble-in w-full rounded-2xl border-2 border-border bg-card p-3.5 shadow-lg transition-colors duration-200 ${
-            isSidebar ? "lg:border lg:bg-background/80 lg:p-4 lg:shadow-xs" : ""
-          }`}
-        >
-          <div className="mb-1.5">{headerControls}</div>
+      <div
+        role={isBubbleOpen ? "status" : undefined}
+        aria-live={isBubbleOpen ? "polite" : undefined}
+        className={`${bubbleOriginClass} transition-[transform,opacity,background-color,border-color,box-shadow] duration-200 ease-out ${
+          isBubbleOpen
+            ? `w-full rounded-2xl border-2 border-border bg-card p-3.5 shadow-lg ${
+                isSidebar ? "lg:border lg:bg-background/80 lg:p-4 lg:shadow-xs" : ""
+              }`
+            : `rounded-2xl border border-border bg-card/95 px-2.5 py-1.5 shadow-md ${
+                isSidebar
+                  ? "lg:w-full lg:bg-background/80 lg:px-3.5 lg:py-2 lg:shadow-xs"
+                  : ""
+              }`
+        }`}
+      >
+        <div className={isBubbleOpen ? "mb-1.5" : ""}>{headerControls}</div>
+        {isBubbleOpen && (
           <p
-            className={`max-h-40 overflow-y-auto text-left text-sm leading-relaxed font-semibold text-foreground sm:max-h-48 ${
+            key={trimmedDialogue}
+            className={`animate-bubble-in ${bubbleOriginClass} max-h-40 max-w-[65ch] overflow-y-auto text-left text-pretty text-sm leading-relaxed font-semibold text-foreground sm:max-h-48 ${
               isSidebar ? "lg:max-h-none lg:overflow-visible lg:text-[15px]" : ""
             }`}
           >
             {trimmedDialogue}
           </p>
-        </div>
-      ) : (
-        <div
-          className={`rounded-2xl border border-border bg-card/95 px-2.5 py-1.5 shadow-md transition-colors duration-200 ${
-            isSidebar ? "lg:w-full lg:bg-background/80 lg:px-3.5 lg:py-2 lg:shadow-xs" : ""
-          }`}
-        >
-          {headerControls}
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Animated Mascot Avatar */}
       <div
         data-testid="corner-buddy-avatar"
-        className={`self-end rounded-full p-1.5 shadow-md transition-all duration-200 ${
-          isSidebar ? "lg:self-center lg:p-2" : ""
+        className={`shrink-0 self-end rounded-full p-1.5 shadow-md transition-colors duration-200 ease-out ${
+          isSidebar ? "h-[108px] w-[108px] lg:h-[176px] lg:w-[176px] lg:self-center lg:p-2" : "h-[108px] w-[108px]"
         } ${
           character === "pip"
             ? "bg-card/90 ring-2 ring-border"
@@ -375,16 +397,18 @@ export function CornerBuddy({
           <StudySpiritSvg
             mood={mood}
             isSpeaking={isSpeaking}
-            className={isSidebar ? "h-24 w-24 lg:h-40 lg:w-40" : "h-24 w-24"}
+            className={isSidebar ? "h-24 w-24 shrink-0 lg:h-40 lg:w-40" : "h-24 w-24 shrink-0"}
           />
         ) : (
           <img
             data-testid="corner-buddy-image"
             data-character={character}
             data-mood={mood}
+            width={160}
+            height={160}
             src={getMascotImageSrc(character, mood, buddyMode, frustrationScore)}
             alt={`${buddyName} looking ${meta.label.toLowerCase()}`}
-            className={`rounded-full bg-transparent object-cover select-none ${
+            className={`shrink-0 rounded-full bg-transparent object-cover select-none ${
               isSidebar ? "h-24 w-24 lg:h-40 lg:w-40" : "h-24 w-24"
             }`}
           />

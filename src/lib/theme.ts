@@ -25,7 +25,18 @@ export function getStoredTheme(): ThemeId {
 
 export function applyTheme(theme: ThemeId): void {
   if (typeof document !== "undefined") {
-    document.documentElement.dataset.theme = theme;
+    const root = document.documentElement;
+    root.classList.add("theme-changing");
+    root.dataset.theme = theme;
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          root.classList.remove("theme-changing");
+        });
+      });
+    } else {
+      root.classList.remove("theme-changing");
+    }
   }
   if (typeof window !== "undefined") {
     try {

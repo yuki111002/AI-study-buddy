@@ -61,6 +61,9 @@ describe("DecksPage conditional actions", () => {
     render(<DecksPage />);
 
     await screen.findByText("Ongoing Deck");
+    const completedDeckItem = screen.getByText("Completed Deck").closest("li")!;
+    expect(completedDeckItem.className).toContain("animate-list-item");
+    expect(completedDeckItem.style.getPropertyValue("--stagger-index")).toBe("1");
     expect(screen.getAllByRole("button", { name: /Retake/i })).toHaveLength(2);
     expect(
       screen.getByRole("link", { name: /Continue \(Q3\/10\)/i })
@@ -78,5 +81,32 @@ describe("DecksPage conditional actions", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/decks/deck_done/regenerate", {
       method: "POST",
     });
+  });
+
+  it("filters saved decks live by topic title with clear control and applies safe-area bottom padding", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(MOCK_DECKS), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    const { container } = render(<DecksPage />);
+    await screen.findByText("Ongoing Deck");
+    expect(screen.getByText("Completed Deck")).toBeInTheDocument();
+
+    const main = container.querySelector("main")!;
+    expect(main.className).toContain("env(safe-area-inset-bottom)");
+
+    const searchInput = screen.getByRole("searchbox", {
+      name: /filter saved decks/i,
+    });
+    fireEvent.change(searchInput, { target: { value: "completed" } });
+
+    expect(screen.queryByText("Ongoing Deck")).not.toBeInTheDocument();
+    expect(screen.getByText("Completed Deck")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /clear search/i }));
+    expect(screen.getByText("Ongoing Deck")).toBeInTheDocument();
   });
 });

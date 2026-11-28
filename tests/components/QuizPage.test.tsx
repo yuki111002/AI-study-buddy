@@ -118,6 +118,7 @@ describe("QuizPage fast feedback & instant next question", () => {
       expect(madridBtn).toHaveAttribute("data-state", "wrong");
       expect(ghentBtn).toHaveAttribute("data-state", "correct-answer");
     });
+    expect(madridBtn.className).toContain("animate-error-shake");
     expect(screen.getByLabelText("Wrong answer")).toBeInTheDocument();
     expect(screen.getByLabelText("Correct answer")).toBeInTheDocument();
 
@@ -142,6 +143,7 @@ describe("QuizPage fast feedback & instant next question", () => {
     expect(screen.queryByText(/20%/)).not.toBeInTheDocument();
     const promptEl = screen.getByText("Where was El Filibusterismo published?");
     expect(promptEl.className).toContain("text-left");
+    expect(promptEl.className).toContain("max-w-[65ch]");
     expect(promptEl.className).not.toContain("text-justify");
 
     // Click Next Question — transitions immediately, clears Pip's speech bubble, stops voice, and keeps Pip's mood
@@ -285,5 +287,68 @@ describe("QuizPage fast feedback & instant next question", () => {
 
     expect(unlockAudioMock).toHaveBeenCalledTimes(1);
     expect(pushMock).toHaveBeenCalledWith("/results/sess_1");
+  });
+
+  it("staggers options by 30ms index, uses 0.97 press feedback, pulses once on correct answer, and plays modal exit animation on dismiss", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(INITIAL_QUIZ_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            isCorrect: true,
+            correctIndex: 1,
+            explanation: "Published in Ghent in 1891.",
+            buddyLine: "Clean hit!",
+            frustrationScore: 0,
+            peakFrustration: 0,
+            moodState: "chill",
+            visualMood: "happy",
+            score: 1,
+            wrongCount: 0,
+            currentIndex: 1,
+            isCompleted: false,
+            nextQuestion: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    const { container } = render(<QuizPage />);
+    const madridBtn = await screen.findByRole("button", { name: /Madrid/i });
+    const ghentBtn = screen.getByRole("button", { name: /Ghent/i });
+
+    expect(madridBtn.className).toContain("animate-list-item");
+    expect(madridBtn.style.getPropertyValue("--stagger-index")).toBe("0");
+    expect(ghentBtn.style.getPropertyValue("--stagger-index")).toBe("1");
+    expect(ghentBtn.className).toContain("active:scale-[0.97]");
+    expect(ghentBtn.className).toContain("duration-150");
+
+    // Open Leave Quiz modal from Exit Quiz button -> origin-top-right, safe default focus on Stay in Quiz, inert exit on dismiss
+    fireEvent.click(screen.getByRole("button", { name: /Exit Quiz/i }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.className).toContain("origin-top-right");
+    const stayBtn = screen.getByRole("button", { name: /Stay in Quiz/i });
+    expect(document.activeElement).toBe(stayBtn);
+    fireEvent.click(stayBtn);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const exitingCard = container.querySelector(".animate-modal-out");
+    expect(exitingCard).toBeInTheDocument();
+    expect(exitingCard?.parentElement).toHaveAttribute("inert");
+
+    // Correct answer triggers single success pulse + icon swap
+    fireEvent.click(ghentBtn);
+    await waitFor(() => {
+      expect(ghentBtn).toHaveAttribute("data-state", "correct");
+    });
+    expect(ghentBtn.className).toContain("bg-success-surface");
+    expect(ghentBtn.className).toContain("animate-success-pulse");
+    expect(screen.getByLabelText("Correct answer").getAttribute("class")).toContain(
+      "animate-icon-swap"
+    );
   });
 });

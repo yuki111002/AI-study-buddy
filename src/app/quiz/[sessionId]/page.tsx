@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -86,6 +86,46 @@ export default function QuizPage() {
     "Alright, eyes on the question. Show me you actually read your notes!"
   );
   const [pendingExitHref, setPendingExitHref] = useState<string | null>(null);
+  const [exitOrigin, setExitOrigin] = useState<"origin-top" | "origin-top-right">(
+    "origin-top"
+  );
+  const [closingExitModal, setClosingExitModal] = useState(false);
+  const exitCloseTimerRef = useRef<number | null>(null);
+  const stayInQuizBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const openExitModal = useCallback(
+    (href: string, origin: "origin-top" | "origin-top-right") => {
+      if (exitCloseTimerRef.current !== null) {
+        window.clearTimeout(exitCloseTimerRef.current);
+        exitCloseTimerRef.current = null;
+      }
+      setClosingExitModal(false);
+      setExitOrigin(origin);
+      setPendingExitHref(href);
+    },
+    []
+  );
+
+  const closeExitModal = useCallback(() => {
+    if (!pendingExitHref) return;
+    setPendingExitHref(null);
+    setClosingExitModal(true);
+    if (exitCloseTimerRef.current !== null) {
+      window.clearTimeout(exitCloseTimerRef.current);
+    }
+    exitCloseTimerRef.current = window.setTimeout(() => {
+      setClosingExitModal(false);
+      exitCloseTimerRef.current = null;
+    }, 160);
+  }, [pendingExitHref]);
+
+  useEffect(() => {
+    return () => {
+      if (exitCloseTimerRef.current !== null) {
+        window.clearTimeout(exitCloseTimerRef.current);
+      }
+    };
+  }, []);
 
   const { speak, stop, isSpeaking, muted, toggleMute } = useBuddyVoice();
 
@@ -261,6 +301,7 @@ export default function QuizPage() {
   const isQuizActive = Boolean(
     quiz && quiz.session.status === "in_progress" && !feedback?.isCompleted
   );
+  const progressSlots = Array.from({ length: totalQuestions }, (_, idx) => idx);
 
   useEffect(() => {
     if (!isQuizActive) return;
@@ -274,14 +315,15 @@ export default function QuizPage() {
 
   useEffect(() => {
     if (!pendingExitHref) return;
+    stayInQuizBtnRef.current?.focus();
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setPendingExitHref(null);
+        closeExitModal();
       }
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [pendingExitHref]);
+  }, [closeExitModal, pendingExitHref]);
 
   function handleNavAttempt(
     href: string,
@@ -289,268 +331,308 @@ export default function QuizPage() {
   ) {
     if (!isQuizActive) return;
     event.preventDefault();
-    setPendingExitHref(href);
+    openExitModal(href, "origin-top");
   }
 
   function handleConfirmExit() {
     if (!pendingExitHref) return;
     const target = pendingExitHref;
     stop();
+    setClosingExitModal(false);
     setPendingExitHref(null);
     router.push(target);
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-background pb-8">
+    <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav onNavigate={handleNavAttempt} />
 
-      <main className="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-10">
+      <main className="mx-auto w-full max-w-[1600px] px-4 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:px-10">
         <div className="mx-auto w-full max-w-4xl lg:max-w-[1520px] lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-8 lg:items-start">
           <div className="min-w-0">
-        {loading && !quiz && (
-          <div role="status" aria-label="Loading quiz" className="space-y-4">
-            <span className="sr-only">Loading your quiz...</span>
-            <div className="flex items-center justify-between gap-2">
-              <div className="space-y-2">
-                <Skeleton className="h-3.5 w-32" />
-                <Skeleton className="h-7 w-48" />
-              </div>
-              <Skeleton className="h-10 w-24" />
-            </div>
-            <Skeleton className="h-2.5 w-full rounded-full" />
-            <div className="rounded-3xl border border-border bg-card p-4 shadow-md sm:p-6">
-              <Skeleton className="h-6 w-11/12" />
-              <Skeleton className="mt-2 h-6 w-2/3" />
-              <div className="mt-6 space-y-3">
-                {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-14 w-full rounded-2xl" />
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm font-semibold text-destructive"
-          >
-            <span>{error}</span>
-            <Link
-              href="/dashboard"
-              className="rounded-xl bg-card px-3 py-2 text-xs font-bold text-foreground"
-            >
-              Back to Dashboard
-            </Link>
-          </div>
-        )}
-
-        {quiz?.currentQuestion && (
-          <div className="space-y-4">
-            {/* Quiz Header + Progress */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold tracking-wide text-primary uppercase">
-                  {quiz.deckTitle}
-                </p>
-                <h1 className="text-2xl font-bold text-foreground">
-                  Question {questionNumber} of {totalQuestions}
-                </h1>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="rounded-xl border border-border bg-card px-3.5 py-2 text-sm font-bold text-foreground">
-                  Score: <span className="text-primary">{quiz.session.score}</span>/
-                  {totalQuestions}
+            {loading && !quiz && (
+              <div role="status" aria-label="Loading quiz" className="space-y-4">
+                <span className="sr-only">Loading your quiz...</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="space-y-2">
+                    <Skeleton className="h-3.5 w-32" />
+                    <Skeleton className="h-7 w-48" />
+                  </div>
+                  <Skeleton className="h-11 w-28" />
                 </div>
-                {isQuizActive && (
-                  <button
-                    type="button"
-                    onClick={() => setPendingExitHref("/dashboard")}
-                    className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer sm:text-sm"
-                  >
-                    <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Exit Quiz</span>
-                  </button>
-                )}
+                <div className="rounded-[12px] border border-border bg-card p-5 sm:p-6">
+                  <Skeleton className="h-6 w-11/12" />
+                  <Skeleton className="mt-2 h-6 w-2/3" />
+                  <div className="mt-6 space-y-3">
+                    {[0, 1, 2, 3].map((i) => (
+                      <Skeleton key={i} className="h-14 w-full rounded-[8px]" />
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Question Progress Bar */}
-            <div
-              role="progressbar"
-              aria-label="Quiz progress"
-              aria-valuemin={1}
-              aria-valuemax={totalQuestions}
-              aria-valuenow={questionNumber}
-              className="h-2.5 w-full overflow-hidden rounded-full bg-border"
-            >
+            {error && (
               <div
-                className="h-full rounded-full bg-primary transition-all duration-300"
-                style={{ width: `${(questionNumber / totalQuestions) * 100}%` }}
-              />
-            </div>
-
-            {/* Question Card */}
-            <section className="rounded-3xl border border-border bg-card p-4 shadow-md sm:p-6">
-              <h2 className="text-left text-pretty text-lg leading-relaxed font-bold text-foreground sm:text-2xl">
-                {quiz.currentQuestion.prompt}
-              </h2>
-
-              <div className="mt-6 space-y-3">
-                {quiz.currentQuestion.options.map((option, idx) => {
-                  const isPendingPick = !feedback && pendingIndex === idx;
-                  const isPicked = feedback?.selectedIndex === idx;
-                  const isRightAnswer = feedback?.correctIndex === idx;
-
-                  let optionState:
-                    | "idle"
-                    | "checking"
-                    | "correct"
-                    | "wrong"
-                    | "correct-answer"
-                    | "muted" = "idle";
-                  let buttonClasses =
-                    "border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted";
-                  let badgeClasses = "bg-card text-primary";
-
-                  if (isPendingPick) {
-                    optionState = "checking";
-                    buttonClasses =
-                      "border-primary bg-primary/10 text-foreground ring-2 ring-primary/25";
-                    badgeClasses = "bg-primary text-on-primary";
-                  } else if (feedback) {
-                    if (isPicked && isRightAnswer) {
-                      optionState = "correct";
-                      buttonClasses =
-                        "border-emerald-600 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-500/20";
-                      badgeClasses = "bg-emerald-600 text-white";
-                    } else if (isPicked && !feedback.isCorrect) {
-                      optionState = "wrong";
-                      buttonClasses =
-                        "border-destructive bg-red-50 text-red-950 ring-2 ring-destructive/20";
-                      badgeClasses = "bg-destructive text-on-destructive";
-                    } else if (isRightAnswer) {
-                      optionState = "correct-answer";
-                      buttonClasses =
-                        "border-emerald-500 bg-emerald-50 text-emerald-950";
-                      badgeClasses = "bg-emerald-600 text-white";
-                    } else {
-                      optionState = "muted";
-                      buttonClasses =
-                        "border-border bg-background/60 text-muted-foreground opacity-70";
-                    }
-                  } else if (submitting) {
-                    optionState = "muted";
-                    buttonClasses =
-                      "border-border bg-background/60 text-muted-foreground opacity-70";
-                  }
-
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      data-state={optionState}
-                      aria-pressed={isPendingPick || isPicked}
-                      disabled={Boolean(feedback) || submitting || loading}
-                      onClick={() => void handleSelectOption(idx)}
-                      className={`flex min-h-14 w-full touch-manipulation items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left text-base font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                        !feedback && !submitting && !loading
-                          ? "cursor-pointer active:scale-[0.98]"
-                          : "cursor-default"
-                      } ${buttonClasses}`}
-                    >
-                      <span className="flex items-center gap-3">
-                        <span
-                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold shadow-xs transition-colors ${badgeClasses}`}
-                        >
-                          {OPTION_LETTERS[idx]}
-                        </span>
-                        <span>{option}</span>
-                      </span>
-
-                      <span className="flex shrink-0 items-center gap-2">
-                        {isPendingPick && (
-                          <Loader2
-                            className="h-4 w-4 animate-spin text-primary"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {feedback && isPicked && isRightAnswer && (
-                          <span className="hidden sm:inline-flex rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                            Your answer
-                          </span>
-                        )}
-                        {feedback && isPicked && !feedback.isCorrect && (
-                          <span className="hidden sm:inline-flex rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-bold text-red-800">
-                            Your answer
-                          </span>
-                        )}
-                        {feedback && !isPicked && isRightAnswer && (
-                          <span className="hidden sm:inline-flex rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                            Correct
-                          </span>
-                        )}
-                        {feedback && isRightAnswer && (
-                          <CheckCircle2
-                            className="h-5 w-5 shrink-0 text-emerald-600"
-                            aria-label="Correct answer"
-                          />
-                        )}
-                        {feedback && isPicked && !feedback.isCorrect && (
-                          <XCircle
-                            className="h-5 w-5 shrink-0 text-destructive"
-                            aria-label="Wrong answer"
-                          />
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
+                role="alert"
+                className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive"
+              >
+                <span>{error}</span>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex min-h-11 items-center rounded-[8px] border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97]"
+                >
+                  Back to Dashboard
+                </Link>
               </div>
+            )}
 
-              <div aria-live="polite">
-                {submitting && (
-                  <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-primary">
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    {buddyName} is checking your answer...
-                  </div>
-                )}
-
-                {feedback && (
-                  <div
-                    className={`animate-bubble-in mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 sm:px-5 ${
-                      feedback.isCorrect
-                        ? "border-emerald-200 bg-emerald-50/70"
-                        : "border-rose-200 bg-rose-50/70"
-                    }`}
-                  >
-                    <p
-                      className={`text-sm font-bold ${
-                        feedback.isCorrect ? "text-emerald-800" : "text-rose-800"
-                      }`}
-                    >
-                      {feedback.isCorrect
-                        ? "Correct! Nice work."
-                        : `Not quite! Check ${buddyName}'s explanation.`}
+            {quiz?.currentQuestion && (
+              <div className="space-y-4">
+                {/* Quiz Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {quiz.deckTitle}
                     </p>
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => void handleNext()}
-                      className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary shadow-sm transition-all duration-200 hover:bg-secondary active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
-                    >
-                      {feedback.isCompleted ? "See Final Results" : "Next Question"}
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
+                    <h1 className="mt-0.5 text-balance text-2xl leading-tight font-medium tracking-[-0.01em] text-foreground tabular-nums sm:text-[28px]">
+                      Question {questionNumber} of {totalQuestions}
+                    </h1>
                   </div>
-                )}
-              </div>
-            </section>
-          </div>
-        )}
+                  <div className="flex items-center gap-2">
+                    <div className="inline-flex min-h-11 items-center rounded-[8px] border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground tabular-nums">
+                      Score:{" "}
+                      <span className="ml-1 text-primary">{quiz.session.score}</span>/
+                      {totalQuestions}
+                    </div>
+                    {isQuizActive && (
+                      <button
+                        type="button"
+                        onClick={() => openExitModal("/dashboard", "origin-top-right")}
+                        className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer sm:text-sm"
+                      >
+                        <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Exit Quiz</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-        {/* Below question card on mobile, right companion column on lg+ desktop */}
+                {/* Question Sheet */}
+                <section className="animate-card-enter overflow-hidden rounded-[12px] border border-border bg-card">
+                  {/* 10-question progress strip */}
+                  <div
+                    role="progressbar"
+                    aria-label="Quiz progress"
+                    aria-valuemin={1}
+                    aria-valuemax={totalQuestions}
+                    aria-valuenow={questionNumber}
+                    className="grid grid-cols-10 gap-1 border-b border-border bg-muted/50 px-5 py-3 sm:px-6"
+                  >
+                    {progressSlots.map((slot) => {
+                      const isCurrent = slot === questionNumber - 1;
+                      const isPast = slot < questionNumber - 1;
+                      return (
+                        <span
+                          key={slot}
+                          className={`h-1 rounded-[2px] transition-colors duration-200 ease-out ${
+                            isCurrent
+                              ? feedback
+                                ? feedback.isCorrect
+                                  ? "bg-success"
+                                  : "bg-destructive"
+                                : "bg-primary"
+                              : isPast
+                                ? "bg-primary/45"
+                                : "bg-border"
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="p-5 sm:p-6">
+                    <h2
+                      key={quiz.currentQuestion.id}
+                      className="animate-card-enter max-w-[65ch] text-left text-pretty text-lg leading-relaxed font-medium text-foreground sm:text-2xl"
+                    >
+                      {quiz.currentQuestion.prompt}
+                    </h2>
+
+                    <div className="mt-6 space-y-2.5">
+                      {quiz.currentQuestion.options.map((option, idx) => {
+                        const isPendingPick = !feedback && pendingIndex === idx;
+                        const isPicked = feedback?.selectedIndex === idx;
+                        const isRightAnswer = feedback?.correctIndex === idx;
+
+                        let optionState:
+                          | "idle"
+                          | "checking"
+                          | "correct"
+                          | "wrong"
+                          | "correct-answer"
+                          | "muted" = "idle";
+                        let buttonClasses =
+                          "border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted";
+                        let badgeClasses = "bg-card text-muted-foreground border border-border";
+
+                        if (isPendingPick) {
+                          optionState = "checking";
+                          buttonClasses =
+                            "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30";
+                          badgeClasses = "bg-primary text-on-primary border border-primary";
+                        } else if (feedback) {
+                          if (isPicked && isRightAnswer) {
+                            optionState = "correct";
+                            buttonClasses =
+                              "border-success bg-success-surface text-foreground ring-1 ring-success/30";
+                            badgeClasses = "bg-success text-on-success border border-success";
+                          } else if (isPicked && !feedback.isCorrect) {
+                            optionState = "wrong";
+                            buttonClasses =
+                              "border-destructive bg-destructive-surface text-foreground ring-1 ring-destructive/30";
+                            badgeClasses = "bg-destructive text-on-destructive border border-destructive";
+                          } else if (isRightAnswer) {
+                            optionState = "correct-answer";
+                            buttonClasses =
+                              "border-success bg-success-surface text-foreground";
+                            badgeClasses = "bg-success text-on-success border border-success";
+                          } else {
+                            optionState = "muted";
+                            buttonClasses =
+                              "border-border bg-background/60 text-muted-foreground opacity-65";
+                          }
+                        } else if (submitting) {
+                          optionState = "muted";
+                          buttonClasses =
+                            "border-border bg-background/60 text-muted-foreground opacity-65";
+                        }
+
+                        const optionMotionClass =
+                          optionState === "correct"
+                            ? "animate-success-pulse"
+                            : optionState === "wrong"
+                              ? "animate-error-shake"
+                              : !feedback
+                                ? "animate-list-item"
+                                : "";
+
+                        return (
+                          <button
+                            key={`${quiz.currentQuestion?.id ?? questionNumber}-${idx}`}
+                            type="button"
+                            data-state={optionState}
+                            aria-pressed={isPendingPick || isPicked}
+                            disabled={Boolean(feedback) || submitting || loading}
+                            onClick={() => void handleSelectOption(idx)}
+                            style={{ "--stagger-index": idx } as CSSProperties}
+                            className={`${optionMotionClass} flex min-h-14 w-full touch-manipulation items-center justify-between gap-3 rounded-[8px] border px-4 py-3 text-left text-base font-normal transition duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                              !feedback && !submitting && !loading
+                                ? "cursor-pointer active:scale-[0.97]"
+                                : "cursor-default"
+                            } ${buttonClasses}`}
+                          >
+                            <span className="flex items-center gap-3">
+                              <span
+                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-xs font-medium tabular-nums transition-colors duration-200 ease-out ${badgeClasses}`}
+                              >
+                                {OPTION_LETTERS[idx]}
+                              </span>
+                              <span>{option}</span>
+                            </span>
+
+                            <span className="flex shrink-0 items-center gap-2">
+                              {isPendingPick && (
+                                <Loader2
+                                  className="animate-icon-swap h-4 w-4 animate-spin text-primary"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {feedback && isPicked && isRightAnswer && (
+                                <span className="animate-bubble-in hidden sm:inline-flex rounded-[6px] border border-success-border bg-card/80 px-2 py-0.5 text-xs font-medium text-success">
+                                  Your answer
+                                </span>
+                              )}
+                              {feedback && isPicked && !feedback.isCorrect && (
+                                <span className="animate-bubble-in hidden sm:inline-flex rounded-[6px] border border-destructive-border bg-card/80 px-2 py-0.5 text-xs font-medium text-destructive">
+                                  Your answer
+                                </span>
+                              )}
+                              {feedback && !isPicked && isRightAnswer && (
+                                <span className="animate-bubble-in hidden sm:inline-flex rounded-[6px] border border-success-border bg-card/80 px-2 py-0.5 text-xs font-medium text-success">
+                                  Correct
+                                </span>
+                              )}
+                              {feedback && isRightAnswer && (
+                                <CheckCircle2
+                                  className="animate-icon-swap h-5 w-5 shrink-0 text-success"
+                                  aria-label="Correct answer"
+                                />
+                              )}
+                              {feedback && isPicked && !feedback.isCorrect && (
+                                <XCircle
+                                  className="animate-icon-swap h-5 w-5 shrink-0 text-destructive"
+                                  aria-label="Wrong answer"
+                                />
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div aria-live="polite">
+                      {submitting && (
+                        <div className="animate-bubble-in mt-5 flex items-center gap-2 text-sm font-medium text-primary">
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          {buddyName} is checking your answer...
+                        </div>
+                      )}
+
+                      {feedback && (
+                        <div
+                          className={`mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[8px] border px-4 py-3 sm:px-5 ${
+                            feedback.isCorrect
+                              ? "animate-success-pulse-in border-success-border bg-success-surface"
+                              : "animate-bubble-in border-destructive-border bg-destructive-surface"
+                          }`}
+                        >
+                          <p
+                            className={`inline-flex items-center gap-2 text-sm font-medium ${
+                              feedback.isCorrect ? "text-success" : "text-destructive"
+                            }`}
+                          >
+                            {feedback.isCorrect && (
+                              <CheckCircle2
+                                className="animate-icon-swap h-4 w-4 shrink-0 text-success"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>
+                              {feedback.isCorrect
+                                ? "Correct! Nice work."
+                                : `Not quite! Check ${buddyName}'s explanation.`}
+                            </span>
+                          </p>
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() => void handleNext()}
+                            className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {feedback.isCompleted ? "See Final Results" : "Next Question"}
+                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
           </div>
+
+          {/* Below question card on mobile, right companion column on lg+ desktop */}
           <div className="mt-6 lg:mt-0 lg:min-w-0">
             <CornerBuddy
               mood={visualMood}
@@ -567,41 +649,50 @@ export default function QuizPage() {
         </div>
       </main>
 
-      {pendingExitHref && (
+      {(pendingExitHref || closingExitModal) && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          onClick={() => setPendingExitHref(null)}
+          aria-hidden={pendingExitHref ? undefined : true}
+          inert={pendingExitHref ? undefined : true}
+          className={`fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs ${
+            pendingExitHref
+              ? "animate-backdrop-in"
+              : "animate-backdrop-out pointer-events-none"
+          }`}
+          onClick={closeExitModal}
         >
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="leave-quiz-modal-title"
+            role={pendingExitHref ? "dialog" : undefined}
+            aria-modal={pendingExitHref ? true : undefined}
+            aria-labelledby={pendingExitHref ? "leave-quiz-modal-title" : undefined}
             onClick={(e) => e.stopPropagation()}
-            className="animate-modal-in w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl"
+            className={`w-full max-w-md ${exitOrigin} rounded-[12px] border border-border bg-card p-6 shadow-lg ${
+              pendingExitHref ? "animate-modal-in" : "animate-modal-out"
+            }`}
           >
             <h2
               id="leave-quiz-modal-title"
-              className="text-lg font-bold text-foreground"
+              className="text-lg font-semibold tracking-[-0.01em] text-foreground"
             >
               Leave Quiz?
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-2 max-w-[65ch] text-pretty text-sm leading-relaxed text-muted-foreground tabular-nums">
               Your progress (Question {questionNumber} of {totalQuestions}) is
               saved as a draft. You can continue anytime from your Saved Study
               Decks.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
               <button
+                ref={stayInQuizBtnRef}
                 type="button"
-                onClick={() => setPendingExitHref(null)}
-                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition-all duration-200 hover:bg-muted active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                onClick={closeExitModal}
+                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[8px] border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
               >
                 Stay in Quiz
               </button>
               <button
                 type="button"
                 onClick={handleConfirmExit}
-                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-sm transition-all duration-200 hover:bg-secondary active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[8px] bg-primary px-4 py-2 text-sm font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
               >
                 Save Draft &amp; Exit
               </button>

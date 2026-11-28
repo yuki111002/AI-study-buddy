@@ -149,10 +149,13 @@ describe("SettingsPage", () => {
     });
     expect(tagalogBtn).toHaveAttribute("aria-pressed", "true");
 
-    // Switch color scheme
+    // Switch color scheme (applies instant theme-changing guard without color transition lag)
     const oceanBtn = screen.getByRole("button", { name: /Ocean/i });
     fireEvent.click(oceanBtn);
     expect(document.documentElement.dataset.theme).toBe("ocean");
+    expect(document.documentElement.classList.contains("theme-changing")).toBe(
+      true
+    );
     expect(window.localStorage.getItem("studybuddy_theme")).toBe("ocean");
 
     // Set Local Password form is visible because hasPassword === false
@@ -237,5 +240,101 @@ describe("SettingsPage", () => {
 
     await screen.findByText("Leo Tan");
     expect(screen.queryByLabelText(/^New Password$/i)).not.toBeInTheDocument();
+  });
+
+  it("pulses save confirmation once and animates Sign out modal with trigger origin and exit transition", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            name: "Leo Tan",
+            email: "leo@example.com",
+            hasPassword: true,
+            buddyCharacter: "pip",
+            buddyMode: "patient",
+            buddyLanguage: "en",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            name: "Leo Tan",
+            email: "leo@example.com",
+            hasPassword: true,
+            buddyCharacter: "nanay",
+            buddyMode: "patient",
+            buddyLanguage: "en",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    const { container } = render(<SettingsPage />);
+    const nanayBtn = await screen.findByRole("button", { name: /Nanay/i });
+    expect(nanayBtn.className).toContain("active:scale-[0.97]");
+    expect(nanayBtn.className).toContain("duration-150");
+
+    fireEvent.click(nanayBtn);
+    const savedBadge = await screen.findByText("Preferences saved.");
+    expect(savedBadge.className).toContain("animate-success-pulse-in");
+
+    fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.className).toContain("origin-bottom");
+    const cancelBtn = screen.getByRole("button", { name: /Cancel/i });
+    expect(document.activeElement).toBe(cancelBtn);
+    fireEvent.click(cancelBtn);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const exitingCard = container.querySelector(".animate-modal-out");
+    expect(exitingCard).toBeInTheDocument();
+    expect(exitingCard?.parentElement).toHaveAttribute("inert");
+  });
+
+  it("optimistically marks selected mascot active before PATCH resolves and rolls back on failure", async () => {
+    let resolvePatch!: (res: Response) => void;
+    const patchPromise = new Promise<Response>((resolve) => {
+      resolvePatch = resolve;
+    });
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            name: "Leo Tan",
+            email: "leo@example.com",
+            hasPassword: true,
+            buddyCharacter: "pip",
+            buddyMode: "patient",
+            buddyLanguage: "en",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockReturnValueOnce(patchPromise);
+
+    render(<SettingsPage />);
+    const pipBtn = await screen.findByRole("button", { name: /Pip/i });
+    const nanayBtn = screen.getByRole("button", { name: /Nanay/i });
+
+    expect(pipBtn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(nanayBtn);
+
+    // Immediately active before network settles
+    expect(nanayBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Server rejects -> rolls back cleanly to Pip
+    resolvePatch(
+      new Response(JSON.stringify({ error: "Save failed" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    await waitFor(() => {
+      expect(pipBtn).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("alert")).toHaveTextContent("Save failed");
+    });
   });
 });

@@ -163,11 +163,66 @@ describe("ResultsPage voice playback", () => {
         "tl"
       );
     });
-    expect(
-      screen.getByRole("button", { name: /Play Nanay's Closing Remarks/i })
-    ).toBeInTheDocument();
+    const playBtn = screen.getByRole("button", {
+      name: /Play Nanay's Closing Remarks/i,
+    });
+    expect(playBtn).toBeInTheDocument();
+    const volumeIcon = playBtn.querySelector("svg");
+    expect(volumeIcon?.getAttribute("class")).toContain("text-on-primary");
+    expect(volumeIcon?.getAttribute("class")).not.toContain("text-primary");
     expect(
       screen.getByText(/Tap to hear Nanay's closing remarks/i)
     ).toBeInTheDocument();
+  });
+
+  it("staggers question review cards by index and uses 0.97 button press feedback", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ...MOCK_RESULTS,
+          attempts: [
+            {
+              id: "att_1",
+              questionId: "q_1",
+              orderIndex: 0,
+              prompt: "First question?",
+              options: ["A", "B", "C", "D"],
+              selectedIndex: 0,
+              correctIndex: 0,
+              isCorrect: true,
+              frustrationAfter: 0,
+              moodAfter: "chill",
+              buddyLine: "Nice!",
+              explanation: "Because A.",
+            },
+            {
+              id: "att_2",
+              questionId: "q_2",
+              orderIndex: 1,
+              prompt: "Second question?",
+              options: ["A", "B", "C", "D"],
+              selectedIndex: 1,
+              correctIndex: 2,
+              isCorrect: false,
+              frustrationAfter: 20,
+              moodAfter: "annoyed",
+              buddyLine: "Oops!",
+              explanation: "Because C.",
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    render(<ResultsPage />);
+    const secondPrompt = await screen.findByText(/2\. Second question\?/i);
+    const article = secondPrompt.closest("article")!;
+    expect(article.className).toContain("animate-list-item");
+    expect(article.style.getPropertyValue("--stagger-index")).toBe("1");
+
+    const retryBtn = screen.getByRole("button", { name: /Retry This Quiz/i });
+    expect(retryBtn.className).toContain("active:scale-[0.97]");
+    expect(retryBtn.className).toContain("duration-150");
   });
 });

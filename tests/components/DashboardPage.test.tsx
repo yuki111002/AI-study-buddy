@@ -186,5 +186,14 @@ describe("DashboardPage saved deck actions & skeleton loading", () => {
     const hrefs = seeMoreLinks.map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/decks");
     expect(hrefs).toContain("/attempts");
+
+    // Verify 30ms stagger indices and 0.97 press feedback on deck/attempt rows
+    const deckItem = screen.getByText("Deck Title 2").closest("li")!;
+    expect(deckItem.className).toContain("animate-list-item");
+    expect(deckItem.style.getPropertyValue("--stagger-index")).toBe("1");
+
+    const attemptItem = screen.getByText("Attempt Topic 3").closest("li")!;
+    expect(attemptItem.className).toContain("animate-list-item");
+    expect(attemptItem.style.getPropertyValue("--stagger-index")).toBe("2");
   });
 });
