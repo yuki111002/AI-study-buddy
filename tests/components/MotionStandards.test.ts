@@ -48,4 +48,9 @@ describe("globals.css motion standards", () => {
     expect(css).toMatch(/\.animate-error-shake\s*\{[^}]*360ms[^}]*1;/);
     expect(css).toContain(".theme-changing");
   });
+
+  it("releases page-enter transform after completion so template.tsx never traps fixed elements", () => {
+    expect(css).toMatch(/\.animate-page-enter\s*\{[^}]*backwards;/);
+    expect(css).toMatch(/@keyframes page-enter[\s\S]*?transform:\s*none;/);
+  });
 });

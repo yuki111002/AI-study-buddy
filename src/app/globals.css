@@ -207,7 +207,7 @@ h4 {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -355,7 +355,7 @@ h4 {
 }
 
 .animate-page-enter {
-  animation: page-enter var(--motion-enter) var(--ease-out-crisp) both;
+  animation: page-enter var(--motion-enter) var(--ease-out-crisp) backwards;
 }
 
 .animate-card-enter {

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { CornerBuddy } from "@/components/CornerBuddy";
+import { Modal } from "@/components/Modal";
 import { Skeleton } from "@/components/Skeleton";
 import { useBuddyVoice, unlockBuddyAudio } from "@/hooks/useBuddyVoice";
 import {
@@ -349,18 +350,6 @@ export default function QuizPage() {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isQuizActive]);
-
-  useEffect(() => {
-    if (!pendingExitHref) return;
-    stayInQuizBtnRef.current?.focus();
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        closeExitModal();
-      }
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [closeExitModal, pendingExitHref]);
 
   function handleNavAttempt(
     href: string,
@@ -709,57 +698,43 @@ export default function QuizPage() {
         </div>
       </main>
 
-      {(pendingExitHref || closingExitModal) && (
-        <div
-          aria-hidden={pendingExitHref ? undefined : true}
-          inert={pendingExitHref ? undefined : true}
-          className={`fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs ${
-            pendingExitHref
-              ? "animate-backdrop-in"
-              : "animate-backdrop-out pointer-events-none"
-          }`}
-          onClick={closeExitModal}
+      <Modal
+        open={Boolean(pendingExitHref)}
+        closing={closingExitModal}
+        onClose={closeExitModal}
+        ariaLabelledBy="leave-quiz-modal-title"
+        initialFocusRef={stayInQuizBtnRef}
+        panelClassName={`max-w-md ${exitOrigin}`}
+      >
+        <h2
+          id="leave-quiz-modal-title"
+          className="text-lg font-semibold tracking-[-0.01em] text-foreground"
         >
-          <div
-            role={pendingExitHref ? "dialog" : undefined}
-            aria-modal={pendingExitHref ? true : undefined}
-            aria-labelledby={pendingExitHref ? "leave-quiz-modal-title" : undefined}
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md ${exitOrigin} rounded-[12px] border border-border bg-card p-6 shadow-lg ${
-              pendingExitHref ? "animate-modal-in" : "animate-modal-out"
-            }`}
+          Leave Quiz?
+        </h2>
+        <p className="mt-2 max-w-[65ch] text-pretty text-sm leading-relaxed text-muted-foreground tabular-nums">
+          Your progress (Question {questionNumber} of {totalQuestions}) is
+          saved as a draft. You can continue anytime from your Saved Study
+          Decks.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
+          <button
+            ref={stayInQuizBtnRef}
+            type="button"
+            onClick={closeExitModal}
+            className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[8px] border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
           >
-            <h2
-              id="leave-quiz-modal-title"
-              className="text-lg font-semibold tracking-[-0.01em] text-foreground"
-            >
-              Leave Quiz?
-            </h2>
-            <p className="mt-2 max-w-[65ch] text-pretty text-sm leading-relaxed text-muted-foreground tabular-nums">
-              Your progress (Question {questionNumber} of {totalQuestions}) is
-              saved as a draft. You can continue anytime from your Saved Study
-              Decks.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
-              <button
-                ref={stayInQuizBtnRef}
-                type="button"
-                onClick={closeExitModal}
-                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[8px] border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
-              >
-                Stay in Quiz
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmExit}
-                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[8px] bg-primary px-4 py-2 text-sm font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
-              >
-                Save Draft &amp; Exit
-              </button>
-            </div>
-          </div>
+            Stay in Quiz
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirmExit}
+            className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[8px] bg-primary px-4 py-2 text-sm font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+          >
+            Save Draft &amp; Exit
+          </button>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

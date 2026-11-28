@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { StudySpiritSvg } from "@/components/CornerBuddy";
+import { Modal } from "@/components/Modal";
 import { Skeleton } from "@/components/Skeleton";
 import type { BuddyCharacter, BuddyLanguage, BuddyMode } from "@/lib/frustration";
 import { THEMES, applyTheme, getStoredTheme, type ThemeId } from "@/lib/theme";
@@ -152,18 +153,6 @@ export default function SettingsPage() {
     setTheme(saved);
     document.documentElement.dataset.theme = saved;
   }, []);
-
-  useEffect(() => {
-    if (!confirmSignOutOpen) return;
-    cancelSignOutBtnRef.current?.focus();
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !signingOut) {
-        closeSignOutModal();
-      }
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [closeSignOutModal, confirmSignOutOpen, signingOut]);
 
   async function loadSettings() {
     setLoading(true);
@@ -784,60 +773,46 @@ export default function SettingsPage() {
         </div>
       </main>
 
-      {(confirmSignOutOpen || closingSignOut) && (
-        <div
-          aria-hidden={confirmSignOutOpen ? undefined : true}
-          inert={confirmSignOutOpen ? undefined : true}
-          className={`fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs ${
-            confirmSignOutOpen
-              ? "animate-backdrop-in"
-              : "animate-backdrop-out pointer-events-none"
-          }`}
-          onClick={closeSignOutModal}
+      <Modal
+        open={confirmSignOutOpen}
+        closing={closingSignOut}
+        onClose={closeSignOutModal}
+        ariaLabelledBy="signout-modal-title"
+        initialFocusRef={cancelSignOutBtnRef}
+        panelClassName="max-w-sm origin-bottom sm:origin-bottom-left"
+      >
+        <h2
+          id="signout-modal-title"
+          className="text-lg font-semibold tracking-[-0.01em] text-foreground"
         >
-          <div
-            role={confirmSignOutOpen ? "dialog" : undefined}
-            aria-modal={confirmSignOutOpen ? true : undefined}
-            aria-labelledby={confirmSignOutOpen ? "signout-modal-title" : undefined}
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm origin-bottom rounded-[12px] border border-border bg-card p-6 shadow-lg sm:origin-bottom-left ${
-              confirmSignOutOpen ? "animate-modal-in" : "animate-modal-out"
-            }`}
+          Sign out of StudyBuddy?
+        </h2>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          You can sign back in anytime to access your saved decks and quiz history.
+        </p>
+        <div className="mt-6 flex items-center justify-end gap-2.5">
+          <button
+            ref={cancelSignOutBtnRef}
+            type="button"
+            disabled={signingOut}
+            onClick={closeSignOutModal}
+            className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[8px] border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition duration-150 ease-out hover:bg-muted enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
           >
-            <h2
-              id="signout-modal-title"
-              className="text-lg font-semibold tracking-[-0.01em] text-foreground"
-            >
-              Sign out of StudyBuddy?
-            </h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              You can sign back in anytime to access your saved decks and quiz history.
-            </p>
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <button
-                ref={cancelSignOutBtnRef}
-                type="button"
-                disabled={signingOut}
-                onClick={closeSignOutModal}
-                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[8px] border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition duration-150 ease-out hover:bg-muted enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={signingOut}
-                onClick={() => void handleLogout()}
-                className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-[8px] bg-destructive px-4 py-2 text-sm font-medium text-on-destructive transition duration-150 ease-out hover:opacity-90 enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
-              >
-                {signingOut && (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                )}
-                <span>{signingOut ? "Signing out..." : "Sign out"}</span>
-              </button>
-            </div>
-          </div>
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={() => void handleLogout()}
+            className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-[8px] bg-destructive px-4 py-2 text-sm font-medium text-on-destructive transition duration-150 ease-out hover:opacity-90 enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+          >
+            {signingOut && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            )}
+            <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+          </button>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

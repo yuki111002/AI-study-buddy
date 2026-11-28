@@ -222,24 +222,36 @@ describe("QuizPage fast feedback & instant next question", () => {
     render(<QuizPage />);
     await screen.findByText("Where was El Filibusterismo published?");
 
-    // Clicking Settings nav link opens Leave Quiz modal instead of navigating immediately
+    // Clicking Settings nav link opens Leave Quiz modal portaled to document.body and locks scroll
     fireEvent.click(screen.getByRole("link", { name: /Settings/i }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(/Leave Quiz\?/i);
     expect(dialog).toHaveTextContent(
       /Your progress \(Question 1 of 10\) is saved as a draft\. You can continue anytime from your Saved Study Decks\./i
     );
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
+    expect(document.body.style.overflow).toBe("hidden");
     expect(pushMock).not.toHaveBeenCalled();
 
-    // Stay in Quiz closes modal
+    // Stay in Quiz closes modal and restores body scroll
     fireEvent.click(screen.getByRole("button", { name: /Stay in Quiz/i }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
 
     // Exit Quiz button opens modal targeting /dashboard and Escape dismisses it
     fireEvent.click(screen.getByRole("button", { name: /Exit Quiz/i }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("hidden");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
+
+    // Backdrop click dismisses modal and restores body scroll
+    fireEvent.click(screen.getByRole("button", { name: /Exit Quiz/i }));
+    const backdropDialog = screen.getByRole("dialog");
+    fireEvent.click(backdropDialog.parentElement!);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
 
     // Clicking Settings and confirming Save Draft & Exit stops voice and navigates to /settings
     fireEvent.click(screen.getByRole("link", { name: /Settings/i }));
@@ -330,15 +342,17 @@ describe("QuizPage fast feedback & instant next question", () => {
     expect(ghentBtn.className).toContain("active:scale-[0.97]");
     expect(ghentBtn.className).toContain("duration-150");
 
-    // Open Leave Quiz modal from Exit Quiz button -> origin-top-right, safe default focus on Stay in Quiz, inert exit on dismiss
+    // Open Leave Quiz modal from Exit Quiz button -> portaled to document.body, origin-top-right, safe default focus on Stay in Quiz, inert exit on dismiss
     fireEvent.click(screen.getByRole("button", { name: /Exit Quiz/i }));
     const dialog = screen.getByRole("dialog");
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
     expect(dialog.className).toContain("origin-top-right");
     const stayBtn = screen.getByRole("button", { name: /Stay in Quiz/i });
     expect(document.activeElement).toBe(stayBtn);
     fireEvent.click(stayBtn);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    const exitingCard = container.querySelector(".animate-modal-out");
+    const exitingCard = document.body.querySelector(".animate-modal-out");
     expect(exitingCard).toBeInTheDocument();
     expect(exitingCard?.parentElement).toHaveAttribute("inert");
 

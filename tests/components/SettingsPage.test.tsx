@@ -182,23 +182,35 @@ describe("SettingsPage", () => {
       ).not.toBeInTheDocument();
     });
 
-    // Sign out opens confirmation modal first (does not log out immediately)
+    // Sign out opens confirmation modal portaled to document.body and locks body scroll
     fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(/Sign out of StudyBuddy\?/i);
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
+    expect(document.body.style.overflow).toBe("hidden");
     expect(fetchMock).not.toHaveBeenCalledWith("/api/auth/logout", {
       method: "POST",
     });
 
-    // Cancel closes the modal
+    // Cancel closes the modal and unlocks body scroll
     fireEvent.click(screen.getByRole("button", { name: /Cancel/i }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
 
     // Reopen and close with Escape
     fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("hidden");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
+
+    // Reopen and close via backdrop click
+    fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
+    const backdropDialog = screen.getByRole("dialog");
+    fireEvent.click(backdropDialog.parentElement!);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
 
     // Reopen and confirm Sign out inside modal
     fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
@@ -282,12 +294,14 @@ describe("SettingsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
     const dialog = screen.getByRole("dialog");
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
     expect(dialog.className).toContain("origin-bottom");
     const cancelBtn = screen.getByRole("button", { name: /Cancel/i });
     expect(document.activeElement).toBe(cancelBtn);
     fireEvent.click(cancelBtn);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    const exitingCard = container.querySelector(".animate-modal-out");
+    const exitingCard = document.body.querySelector(".animate-modal-out");
     expect(exitingCard).toBeInTheDocument();
     expect(exitingCard?.parentElement).toHaveAttribute("inert");
   });
