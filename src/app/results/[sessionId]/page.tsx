@@ -16,8 +16,15 @@ import {
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { CornerBuddy } from "@/components/CornerBuddy";
+import { Skeleton } from "@/components/Skeleton";
 import { useBuddyVoice } from "@/hooks/useBuddyVoice";
-import type { BuddyVisualMood } from "@/lib/frustration";
+import {
+  BUDDY_NAMES,
+  type BuddyCharacter,
+  type BuddyLanguage,
+  type BuddyMode,
+  type BuddyVisualMood,
+} from "@/lib/frustration";
 
 interface ResultsResponse {
   sessionId: string;
@@ -30,6 +37,9 @@ interface ResultsResponse {
   frustrationScore: number;
   peakFrustration: number;
   moodState: string;
+  buddyCharacter?: BuddyCharacter;
+  buddyMode?: BuddyMode;
+  buddyLanguage?: BuddyLanguage;
   closingReaction: {
     mood: BuddyVisualMood;
     line: string;
@@ -126,6 +136,10 @@ export default function ResultsPage() {
     results?.closingReaction?.line?.trim() ||
     "Quiz complete! Check your review below to see how you did.";
   const closingMood: BuddyVisualMood = results?.closingReaction?.mood ?? "chill";
+  const buddyCharacter: BuddyCharacter = results?.buddyCharacter ?? "pip";
+  const buddyMode: BuddyMode = results?.buddyMode ?? "patient";
+  const buddyLanguage: BuddyLanguage = results?.buddyLanguage ?? "en";
+  const buddyName = BUDDY_NAMES[buddyCharacter];
 
   useEffect(() => {
     if (
@@ -136,8 +150,14 @@ export default function ResultsPage() {
       return;
     }
     autoSpokenSessionRef.current = results.sessionId;
-    void speak(closingLine, results.peakFrustration, closingMood);
-  }, [results, muted, speak, closingLine, closingMood]);
+    void speak(
+      closingLine,
+      results.peakFrustration,
+      closingMood,
+      buddyCharacter,
+      buddyLanguage
+    );
+  }, [results, muted, speak, closingLine, closingMood, buddyCharacter, buddyLanguage]);
 
   const percent = results
     ? Math.round((results.score / results.totalQuestions) * 100)
@@ -149,9 +169,43 @@ export default function ResultsPage() {
 
       <main className="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-10">
         {loading && (
-          <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
-            <span>Loading your quiz review...</span>
+          <div role="status" aria-label="Loading quiz review" className="space-y-6">
+            <span className="sr-only">Loading your quiz review...</span>
+            <div className="grid grid-cols-1 items-center gap-5 rounded-3xl border border-border bg-card p-4 shadow-xl sm:p-6 lg:grid-cols-2">
+              <div className="space-y-4">
+                <Skeleton className="h-3.5 w-44" />
+                <Skeleton className="h-9 w-3/4" />
+                <div className="grid grid-cols-2 gap-3">
+                  <Skeleton className="h-24 w-full rounded-2xl" />
+                  <Skeleton className="h-24 w-full rounded-2xl" />
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <Skeleton className="h-11 w-36" />
+                  <Skeleton className="h-11 w-28" />
+                  <Skeleton className="h-11 w-28" />
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-3 sm:items-end">
+                <Skeleton className="h-24 w-full max-w-sm rounded-2xl" />
+                <Skeleton className="h-24 w-24 rounded-full" />
+              </div>
+            </div>
+            <div className="space-y-4">
+              <Skeleton className="h-7 w-64" />
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+                >
+                  <Skeleton className="h-5 w-4/5" />
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Skeleton className="h-16 w-full" />
+                    <Skeleton className="h-16 w-full" />
+                  </div>
+                  <Skeleton className="h-16 w-full" />
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -202,7 +256,7 @@ export default function ResultsPage() {
                     type="button"
                     disabled={retrying}
                     onClick={() => void handleRetryQuiz()}
-                    className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                    className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-sm transition-all duration-200 hover:bg-secondary active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
                   >
                     {retrying ? (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -245,16 +299,24 @@ export default function ResultsPage() {
                   muted={muted}
                   onToggleMute={toggleMute}
                   variant="inline"
+                  character={buddyCharacter}
+                  buddyMode={buddyMode}
                 />
                 <button
                   type="button"
                   onClick={() =>
-                    void speak(closingLine, results.peakFrustration, closingMood)
+                    void speak(
+                      closingLine,
+                      results.peakFrustration,
+                      closingMood,
+                      buddyCharacter,
+                      buddyLanguage
+                    )
                   }
-                  className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-sm font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                  className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-sm font-bold text-primary transition-all duration-200 hover:bg-primary/15 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
                 >
                   <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Play Pip&apos;s Closing Remarks
+                  Play {buddyName}&apos;s Closing Remarks
                 </button>
               </div>
             </section>
@@ -329,7 +391,7 @@ export default function ResultsPage() {
                         {attempt.explanation}
                       </p>
                       <p className="mt-1.5 text-xs italic text-muted-foreground">
-                        Pip said: &ldquo;{attempt.buddyLine}&rdquo;
+                        {buddyName} said: &ldquo;{attempt.buddyLine}&rdquo;
                       </p>
                     </div>
                   </article>

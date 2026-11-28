@@ -116,4 +116,107 @@ describe("CornerBuddy mascot component", () => {
       screen.getByText("Here is a detailed explanation of the concept.")
     ).toBeInTheDocument();
   });
+
+  it("renders Nanay and Tatay circular .webp assets mapped by mood and buddyMode with active buddy name", () => {
+    const { rerender } = render(
+      <CornerBuddy
+        character="nanay"
+        buddyMode="patient"
+        mood="chill"
+        isSpeaking={false}
+        dialogue="Take your time, anak."
+        frustrationScore={0}
+        muted={false}
+        onToggleMute={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Nanay · Chill")).toBeInTheDocument();
+    expect(screen.queryByTestId("corner-buddy-svg")).not.toBeInTheDocument();
+    let img = screen.getByTestId("corner-buddy-image") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe("/mascots/nanay/nanay-default.webp");
+
+    // Frustrated in patient mode -> relaxed-frustration
+    rerender(
+      <CornerBuddy
+        character="nanay"
+        buddyMode="patient"
+        mood="meltdown"
+        isSpeaking={false}
+        dialogue="Deep breaths, anak."
+        frustrationScore={80}
+        muted={false}
+        onToggleMute={vi.fn()}
+      />
+    );
+    img = screen.getByTestId("corner-buddy-image") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe(
+      "/mascots/nanay/nanay-relaxed-frustration.webp"
+    );
+    expect(screen.getByTestId("corner-buddy-avatar").className).toContain(
+      "animate-buddy-shake"
+    );
+
+    // Mid-frustration in extreme mode -> relaxed-frustration
+    rerender(
+      <CornerBuddy
+        character="tatay"
+        buddyMode="extreme"
+        mood="annoyed"
+        isSpeaking={false}
+        dialogue="Anak, focus!"
+        frustrationScore={25}
+        muted={false}
+        onToggleMute={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Tatay · Annoyed")).toBeInTheDocument();
+    img = screen.getByTestId("corner-buddy-image") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe(
+      "/mascots/tatay/tatay-relaxed-frustration.webp"
+    );
+
+    // Meltdown in extreme mode -> extreme-frustration
+    rerender(
+      <CornerBuddy
+        character="tatay"
+        buddyMode="extreme"
+        mood="meltdown"
+        isSpeaking={false}
+        dialogue="Anak, hindi ka ba nag-aral?!"
+        frustrationScore={100}
+        muted={false}
+        onToggleMute={vi.fn()}
+      />
+    );
+    img = screen.getByTestId("corner-buddy-image") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe(
+      "/mascots/tatay/tatay-extreme-frustration.webp"
+    );
+    expect(screen.queryByText(/100%/)).not.toBeInTheDocument();
+  });
+
+  it("supports desktop sidebar variant without changing mobile flow layout", () => {
+    render(
+      <CornerBuddy
+        character="nanay"
+        buddyMode="patient"
+        mood="chill"
+        isSpeaking={false}
+        dialogue="Ready to study!"
+        frustrationScore={0}
+        muted={false}
+        onToggleMute={vi.fn()}
+        variant="sidebar"
+      />
+    );
+
+    const aside = screen.getByLabelText(/study buddy mascot/i);
+    expect(aside.className).toContain("lg:sticky");
+    expect(aside.className).not.toContain("lg:fixed");
+    expect(aside.className).toContain("relative");
+    const dialogueEl = screen.getByText("Ready to study!");
+    expect(dialogueEl.className).toContain("lg:max-h-none");
+    expect(dialogueEl.className).toContain("lg:overflow-visible");
+  });
 });

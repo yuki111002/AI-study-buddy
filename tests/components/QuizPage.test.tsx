@@ -195,4 +195,41 @@ describe("QuizPage fast feedback & instant next question", () => {
     expect(screen.getByLabelText("Correct answer")).toBeInTheDocument();
     expect(screen.queryByLabelText("Wrong answer")).not.toBeInTheDocument();
   });
+
+  it("opens Leave Quiz confirmation modal when clicking top-bar nav links or Exit Quiz during an active quiz", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(INITIAL_QUIZ_RESPONSE), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    render(<QuizPage />);
+    await screen.findByText("Where was El Filibusterismo published?");
+
+    // Clicking Settings nav link opens Leave Quiz modal instead of navigating immediately
+    fireEvent.click(screen.getByRole("link", { name: /Settings/i }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/Leave Quiz\?/i);
+    expect(dialog).toHaveTextContent(
+      /Your progress \(Question 1 of 10\) is saved as a draft\. You can continue anytime from your Saved Study Decks\./i
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+
+    // Stay in Quiz closes modal
+    fireEvent.click(screen.getByRole("button", { name: /Stay in Quiz/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Exit Quiz button opens modal targeting /dashboard and Escape dismisses it
+    fireEvent.click(screen.getByRole("button", { name: /Exit Quiz/i }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Clicking Settings and confirming Save Draft & Exit stops voice and navigates to /settings
+    fireEvent.click(screen.getByRole("link", { name: /Settings/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save Draft & Exit/i }));
+    expect(stopMock).toHaveBeenCalled();
+    expect(pushMock).toHaveBeenCalledWith("/settings");
+  });
 });

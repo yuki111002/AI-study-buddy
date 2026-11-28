@@ -1,78 +1,238 @@
+import { Readable } from "stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/session";
-import { POST as voicePost } from "@/app/api/voice/route";
 
-describe("POST /api/voice", () => {
-  const originalEnv = { ...process.env };
+const {
+  setMetadataMock,
+  toStreamMock,
+  closeMock,
+  ctorCalls,
+  getAllAudioBase64Mock,
+} = vi.hoisted(() => ({
+  setMetadataMock: vi.fn(),
+  toStreamMock: vi.fn(),
+  closeMock: vi.fn(),
+  ctorCalls: [] as unknown[],
+  getAllAudioBase64Mock: vi.fn(),
+}));
 
+vi.mock("msedge-tts", () => ({
+  OUTPUT_FORMAT: {
+    AUDIO_24KHZ_48KBITRATE_MONO_MP3: "audio-24khz-48kbitrate-mono-mp3",
+  },
+  MsEdgeTTS: class MockMsEdgeTTS {
+    constructor(opts?: unknown) {
+      ctorCalls.push(opts);
+    }
+    setMetadata(...args: unknown[]) {
+      return setMetadataMock(...args);
+    }
+    toStream(...args: unknown[]) {
+      return toStreamMock(...args);
+    }
+    close() {
+      closeMock();
+    }
+  },
+}));
+
+vi.mock("google-tts-api", () => ({
+  getAllAudioBase64: (...args: unknown[]) => getAllAudioBase64Mock(...args),
+}));
+
+import { POST as voicePost, runtime } from "@/app/api/voice/route";
+
+async function authCookie() {
+  const token = await signSessionToken({
+    userId: "user_1",
+    email: "student@example.com",
+    name: "Alex",
+  });
+  return `${SESSION_COOKIE_NAME}=${token}`;
+}
+
+function makeAudioStream(bytes: number[]) {
+  return {
+    audioStream: Readable.from([Buffer.from(bytes)]),
+    metadataStream: null,
+  };
+}
+
+describe("POST /api/voice (Edge Neural TTS for en, Google TTS for tl)", () => {
   beforeEach(() => {
-    process.env = { ...originalEnv };
-    delete process.env.ELEVENLABS_API_KEY;
+    vi.clearAllMocks();
+    ctorCalls.length = 0;
   });
 
   afterEach(() => {
-    process.env = originalEnv;
     vi.restoreAllMocks();
   });
 
-  it("rejects unauthenticated requests with 401", async () => {
+  it("exports nodejs runtime and rejects unauthenticated requests with 401", async () => {
+    expect(runtime).toBe("nodejs");
+
     const res = await voicePost(
       new Request("http://localhost/api/voice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: "Hello", frustrationScore: 20 }),
+        body: JSON.stringify({ text: "Hello", character: "nanay" }),
       })
     );
     expect(res.status).toBe(401);
   });
 
-  it("signals browser Web Speech API fallback when ELEVENLABS_API_KEY is unset", async () => {
-    const token = await signSessionToken({
-      userId: "user_1",
-      email: "a@b.com",
-      name: "A",
-    });
-    const res = await voicePost(
-      new Request("http://localhost/api/voice", {
-        method: "POST",
-        headers: {
-          cookie: `${SESSION_COOKIE_NAME}=${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ text: "Oops!", frustrationScore: 40 }),
-      })
-    );
-    expect(res.status).toBe(501);
-    const data = await res.json();
-    expect(data.fallback).toBe("speechSynthesis");
+  it("uses msedge-tts for English (en) voices across nanay, tatay, and pip with warm pitch offsets", async () => {
+    const cookie = await authCookie();
+
+    const cases = [
+      { character: "nanay", expectedVoice: "en-PH-RosaNeural", expectedPitch: "-8%" },
+      { character: "tatay", expectedVoice: "en-PH-JamesNeural", expectedPitch: "-4%" },
+      { character: "pip", expectedVoice: "en-US-AriaNeural", expectedPitch: "+0%" },
+    ] as const;
+
+    for (const c of cases) {
+      setMetadataMock.mockResolvedValueOnce(undefined);
+      toStreamMock.mockReturnValueOnce(makeAudioStream([73, 68, 51, 9]));
+
+      const res = await voicePost(
+        new Request("http://localhost/api/voice", {
+          method: "POST",
+          headers: { cookie, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: `Hello & welcome, <friend>!`,
+            character: c.character,
+            language: "en",
+            mood: "frustrated",
+            rate: 1.16,
+            pitch: 0.9,
+          }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("audio/mpeg");
+      const buf = new Uint8Array(await res.arrayBuffer());
+      expect(Array.from(buf)).toEqual([73, 68, 51, 9]);
+      expect(setMetadataMock).toHaveBeenLastCalledWith(
+        c.expectedVoice,
+        "audio-24khz-48kbitrate-mono-mp3"
+      );
+      const lastCall = toStreamMock.mock.calls.at(-1);
+      const lastStreamText = String(lastCall?.[0] ?? "");
+      expect(lastStreamText).toContain("&amp;");
+      expect(lastStreamText).toContain("&lt;friend&gt;");
+      expect(lastCall?.[1]).toEqual(
+        expect.objectContaining({ pitch: c.expectedPitch, rate: "+0%" })
+      );
+    }
+
+    expect(getAllAudioBase64Mock).not.toHaveBeenCalled();
+    expect(closeMock).toHaveBeenCalledTimes(3);
   });
 
-  it("streams audio/mpeg when ELEVENLABS_API_KEY is configured", async () => {
-    process.env.ELEVENLABS_API_KEY = "test-eleven-key";
-    const token = await signSessionToken({
-      userId: "user_1",
-      email: "a@b.com",
-      name: "A",
-    });
+  it("uses google-tts-api for Tagalog (tl), concatenating multi-chunk base64 audio in memory", async () => {
+    const cookie = await authCookie();
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(new Uint8Array([1, 2, 3, 4]), {
-        status: 200,
-        headers: { "Content-Type": "audio/mpeg" },
-      })
-    );
+    getAllAudioBase64Mock.mockResolvedValueOnce([
+      { shortText: "Chunk 1", base64: Buffer.from([10, 20]).toString("base64") },
+      { shortText: "Chunk 2", base64: Buffer.from([30, 40, 50]).toString("base64") },
+    ]);
 
     const res = await voicePost(
       new Request("http://localhost/api/voice", {
         method: "POST",
-        headers: {
-          cookie: `${SESSION_COOKIE_NAME}=${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ text: "Come on!", frustrationScore: 80 }),
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "Anak, hindi ka ba nag-aral?! Basahin mong mabuti ang iyong aralin!",
+          character: "nanay",
+          language: "tl",
+          mood: "meltdown",
+        }),
       })
     );
+
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    const buf = new Uint8Array(await res.arrayBuffer());
+    expect(Array.from(buf)).toEqual([10, 20, 30, 40, 50]);
+    expect(getAllAudioBase64Mock).toHaveBeenCalledWith(
+      "Anak, hindi ka ba nag-aral?! Basahin mong mabuti ang iyong aralin!",
+      expect.objectContaining({ lang: "tl", slow: false })
+    );
+    expect(setMetadataMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back from en-PH-JamesNeural to fil-PH-AngeloNeural for tatay in English when primary voice fails", async () => {
+    const cookie = await authCookie();
+
+    setMetadataMock
+      .mockRejectedValueOnce(new Error("Voice unavailable"))
+      .mockResolvedValueOnce(undefined);
+    toStreamMock.mockReturnValueOnce(makeAudioStream([1, 2, 3]));
+
+    const res = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "Focus up!",
+          character: "tatay",
+          language: "en",
+          mood: "meltdown",
+          rate: 1.15,
+          pitch: 0.86,
+        }),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(setMetadataMock).toHaveBeenNthCalledWith(
+      1,
+      "en-PH-JamesNeural",
+      "audio-24khz-48kbitrate-mono-mp3"
+    );
+    expect(setMetadataMock).toHaveBeenNthCalledWith(
+      2,
+      "fil-PH-AngeloNeural",
+      "audio-24khz-48kbitrate-mono-mp3"
+    );
+  });
+
+  it("returns 503 with speechSynthesis fallback when Edge TTS (en) or Google TTS (tl) fails", async () => {
+    const cookie = await authCookie();
+    setMetadataMock.mockRejectedValueOnce(new Error("Edge TTS connection timed out"));
+
+    const enFail = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "Oops!",
+          character: "nanay",
+          language: "en",
+          mood: "annoyed",
+        }),
+      })
+    );
+    expect(enFail.status).toBe(503);
+    expect((await enFail.json()).fallback).toBe("speechSynthesis");
+    expect(closeMock).toHaveBeenCalled();
+
+    getAllAudioBase64Mock.mockRejectedValueOnce(new Error("Google TTS network error"));
+
+    const tlFail = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "Ayos lang iyan, anak!",
+          character: "nanay",
+          language: "tl",
+          mood: "chill",
+        }),
+      })
+    );
+    expect(tlFail.status).toBe(503);
+    expect((await tlFail.json()).fallback).toBe("speechSynthesis");
   });
 });

@@ -8,11 +8,11 @@ import {
   BookOpen,
   Calendar,
   Flame,
-  Loader2,
   PlusCircle,
   Trophy,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
+import { Skeleton } from "@/components/Skeleton";
 
 interface AttemptsResponse {
   user: { id: string; name: string; email: string };
@@ -85,9 +85,24 @@ export default function AttemptsPage() {
         </div>
 
         {loading && (
-          <div className="mt-8 flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
-            <span>Loading your quiz history...</span>
+          <div role="status" aria-label="Loading quiz history" className="space-y-3">
+            <span className="sr-only">Loading your quiz history...</span>
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="flex flex-col justify-between gap-3.5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
+              >
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <Skeleton className="h-5 w-2/3" />
+                  <div className="flex flex-wrap gap-3">
+                    <Skeleton className="h-3.5 w-24" />
+                    <Skeleton className="h-3.5 w-32" />
+                    <Skeleton className="h-3.5 w-24" />
+                  </div>
+                </div>
+                <Skeleton className="h-11 w-28 shrink-0" />
+              </div>
+            ))}
           </div>
         )}
 
@@ -143,7 +158,7 @@ export default function AttemptsPage() {
                   return (
                     <li
                       key={attempt.id}
-                      className="flex min-w-0 max-w-full flex-col justify-between gap-3.5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
+                      className="flex min-w-0 max-w-full flex-col justify-between gap-3.5 rounded-2xl border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md sm:flex-row sm:items-center sm:p-5"
                     >
                       <div className="min-w-0 flex-1">
                         <h2 className="text-base leading-snug font-bold text-foreground [overflow-wrap:anywhere]">
@@ -178,7 +193,7 @@ export default function AttemptsPage() {
 
                       <Link
                         href={href}
-                        className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                        className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                           isDone
                             ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200/80"
                             : "bg-primary text-on-primary shadow-sm hover:bg-secondary"

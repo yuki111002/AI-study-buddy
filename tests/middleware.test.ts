@@ -12,6 +12,7 @@ describe("route protection middleware", () => {
       "/attempts",
       "/quiz/sess_123",
       "/results/sess_123",
+      "/settings",
     ]) {
       const req = new NextRequest(`http://localhost:3000${path}`);
       const res = await middleware(req);

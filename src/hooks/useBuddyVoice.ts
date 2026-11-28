@@ -1,13 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getVoiceProfile, type BuddyVisualMood } from "@/lib/frustration";
+import {
+  getVoiceProfile,
+  type BuddyCharacter,
+  type BuddyLanguage,
+  type BuddyVisualMood,
+} from "@/lib/frustration";
 
 export interface UseBuddyVoiceReturn {
   speak: (
     text: string,
     frustrationScore: number,
-    mood: BuddyVisualMood
+    mood: BuddyVisualMood,
+    buddyCharacter?: BuddyCharacter,
+    buddyLanguage?: BuddyLanguage
   ) => Promise<void>;
   stop: () => void;
   isSpeaking: boolean;
@@ -68,19 +75,37 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
   }, [stop]);
 
   const speak = useCallback(
-    async (text: string, frustrationScore: number, mood: BuddyVisualMood) => {
+    async (
+      text: string,
+      frustrationScore: number,
+      mood: BuddyVisualMood,
+      buddyCharacter: BuddyCharacter = "pip",
+      buddyLanguage: BuddyLanguage = "en"
+    ) => {
       if (mutedRef.current || !text.trim()) return;
       stop();
       const currentId = requestIdRef.current;
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      // Try optional server-side ElevenLabs TTS first; seamlessly fall back to Web Speech API
+      const profile = getVoiceProfile(frustrationScore, mood, buddyCharacter);
+      const clampedRate = Number(
+        Math.max(1.1, Math.min(1.22, profile.rate)).toFixed(2)
+      );
+
+      // Try server-side TTS (Google TTS for tl, Edge Neural TTS for en); seamlessly fall back to Web Speech API
       try {
         const res = await fetch("/api/voice", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, frustrationScore }),
+          body: JSON.stringify({
+            text,
+            character: buddyCharacter,
+            language: buddyLanguage,
+            mood,
+            rate: clampedRate,
+            pitch: profile.pitch,
+          }),
           signal: controller.signal,
         });
 
@@ -97,6 +122,8 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
           const url = URL.createObjectURL(blob);
           audioUrlRef.current = url;
           const audio = new Audio(url);
+          audio.preservesPitch = true;
+          audio.playbackRate = clampedRate;
           audioRef.current = audio;
           audio.onplay = () => setIsSpeaking(true);
           audio.onended = () => {
@@ -131,9 +158,9 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
       }
 
       const utterance = new SpeechSynthesisUtterance(text);
-      const profile = getVoiceProfile(frustrationScore, mood);
+      utterance.lang = buddyLanguage === "tl" ? "fil-PH" : "en-US";
       utterance.pitch = profile.pitch;
-      utterance.rate = Math.max(0.9, Math.min(1.02, profile.rate));
+      utterance.rate = clampedRate;
       utterance.onstart = () => setIsSpeaking(true);
       utterance.onend = () => setIsSpeaking(false);
       utterance.onerror = () => setIsSpeaking(false);

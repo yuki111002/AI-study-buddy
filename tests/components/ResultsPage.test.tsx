@@ -73,7 +73,9 @@ describe("ResultsPage voice playback", () => {
     expect(speakMock).toHaveBeenCalledWith(
       MOCK_RESULTS.closingReaction.line,
       MOCK_RESULTS.peakFrustration,
-      MOCK_RESULTS.closingReaction.mood
+      MOCK_RESULTS.closingReaction.mood,
+      "pip",
+      "en"
     );
 
     const playBtn = screen.getByRole("button", {

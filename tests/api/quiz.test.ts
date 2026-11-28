@@ -4,6 +4,10 @@ import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/session";
 const { mockGenerateQuizQuestions, mockGenerateBuddyReaction, store, prismaMock } =
   vi.hoisted(() => {
     const store = {
+      users: new Map<
+        string,
+        { id: string; buddyCharacter: string; buddyMode: string; buddyLanguage?: string }
+      >(),
       decks: new Map<
         string,
         {
@@ -132,8 +136,15 @@ const { mockGenerateQuizQuestions, mockGenerateBuddyReaction, store, prismaMock 
               ...a,
               question: questions.find((q) => q.id === a.questionId)!,
             }));
+          const userPrefs = store.users.get(session.userId) ?? {
+            id: session.userId,
+            buddyCharacter: "pip",
+            buddyMode: "patient",
+            buddyLanguage: "en",
+          };
           return {
             ...session,
+            user: userPrefs,
             deck: { ...deck, questions },
             attempts,
           };
@@ -264,6 +275,7 @@ async function authCookie(userId = "user_1") {
 describe("quiz lifecycle API routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    store.users.clear();
     store.decks.clear();
     store.questions = [];
     store.sessions.clear();
@@ -370,7 +382,7 @@ describe("quiz lifecycle API routes", () => {
       explanation: "Beta is correct.",
     });
 
-    // Wrong answer on Q1 -> frustration 0 -> 20 (annoyed)
+    // Wrong answer on Q1 (patient mode) -> frustration 0 -> 10 (chill)
     const q1 = store.questions[0];
     const wrongRes = await answerPost(
       new Request("http://localhost/api/quiz/sess_1/answer", {
@@ -383,9 +395,11 @@ describe("quiz lifecycle API routes", () => {
     expect(wrongRes.status).toBe(200);
     const wrongData = await wrongRes.json();
     expect(wrongData.isCorrect).toBe(false);
-    expect(wrongData.frustrationScore).toBe(20);
-    expect(wrongData.peakFrustration).toBe(20);
-    expect(wrongData.moodState).toBe("annoyed");
+    expect(wrongData.frustrationScore).toBe(10);
+    expect(wrongData.peakFrustration).toBe(10);
+    expect(wrongData.moodState).toBe("chill");
+    expect(wrongData.buddyCharacter).toBe("pip");
+    expect(wrongData.buddyMode).toBe("patient");
     expect(wrongData.buddyLine).toBe("Come on, you know this!");
     expect(wrongData.nextQuestion).toEqual({
       id: store.questions[1].id,
@@ -407,7 +421,7 @@ describe("quiz lifecycle API routes", () => {
     );
     expect(dupRes.status).toBe(409);
 
-    // Correct answer on Q2 -> frustration 20 -> 10 (chill), visualMood happy, peak stays 20
+    // Correct answer on Q2 -> frustration 10 -> 0 (chill), visualMood happy, peak stays 10
     const q2 = store.questions[1];
     const rightRes = await answerPost(
       new Request("http://localhost/api/quiz/sess_1/answer", {
@@ -419,8 +433,8 @@ describe("quiz lifecycle API routes", () => {
     );
     const rightData = await rightRes.json();
     expect(rightData.isCorrect).toBe(true);
-    expect(rightData.frustrationScore).toBe(10);
-    expect(rightData.peakFrustration).toBe(20);
+    expect(rightData.frustrationScore).toBe(0);
+    expect(rightData.peakFrustration).toBe(10);
     expect(rightData.moodState).toBe("chill");
     expect(rightData.visualMood).toBe("happy");
 
@@ -468,9 +482,79 @@ describe("quiz lifecycle API routes", () => {
     expect(resultsRes.status).toBe(200);
     const results = await resultsRes.json();
     expect(results.score).toBe(9);
-    expect(results.peakFrustration).toBe(20);
+    expect(results.peakFrustration).toBe(10);
+    expect(results.buddyCharacter).toBe("pip");
+    expect(results.buddyMode).toBe("patient");
     expect(results.attempts).toHaveLength(10);
     expect(results.closingReaction.line.length).toBeGreaterThan(5);
+  });
+
+  it("passes user buddyCharacter and buddyMode through quiz, answer (+25 in extreme), and results routes", async () => {
+    store.users.set("user_extreme", {
+      id: "user_extreme",
+      buddyCharacter: "nanay",
+      buddyMode: "extreme",
+      buddyLanguage: "tl",
+    });
+    const cookie = await authCookie("user_extreme");
+
+    mockGenerateQuizQuestions.mockResolvedValueOnce(makeTenGeneratedQuestions());
+    await generatePost(
+      new Request("http://localhost/api/quiz/generate", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: "Bio", notes: "Mitochondria make ATP." }),
+      })
+    );
+
+    const getRes = await sessionGet(
+      new Request("http://localhost/api/quiz/sess_1", {
+        headers: { cookie },
+      }),
+      { params: Promise.resolve({ sessionId: "sess_1" }) }
+    );
+    const getData = await getRes.json();
+    expect(getData.buddyCharacter).toBe("nanay");
+    expect(getData.buddyMode).toBe("extreme");
+    expect(getData.buddyLanguage).toBe("tl");
+
+    mockGenerateBuddyReaction.mockResolvedValueOnce({
+      buddyLine: "Anak, hindi ka ba nag-aral?! Beta ang tamang sagot.",
+      explanation: "Beta is correct.",
+    });
+
+    const ansRes = await answerPost(
+      new Request("http://localhost/api/quiz/sess_1/answer", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId: store.questions[0].id, selectedIndex: 0 }),
+      }),
+      { params: Promise.resolve({ sessionId: "sess_1" }) }
+    );
+    const ansData = await ansRes.json();
+    expect(ansData.frustrationScore).toBe(25);
+    expect(ansData.moodState).toBe("annoyed");
+    expect(ansData.buddyCharacter).toBe("nanay");
+    expect(ansData.buddyMode).toBe("extreme");
+    expect(ansData.buddyLanguage).toBe("tl");
+    expect(mockGenerateBuddyReaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        buddyCharacter: "nanay",
+        buddyMode: "extreme",
+        buddyLanguage: "tl",
+      })
+    );
+
+    const resResults = await resultsGet(
+      new Request("http://localhost/api/quiz/sess_1/results", {
+        headers: { cookie },
+      }),
+      { params: Promise.resolve({ sessionId: "sess_1" }) }
+    );
+    const resData = await resResults.json();
+    expect(resData.buddyCharacter).toBe("nanay");
+    expect(resData.buddyMode).toBe("extreme");
+    expect(resData.buddyLanguage).toBe("tl");
   });
 
   it("enforces 401 unauth, wrong-step 400, cross-user 404 on answer/results, oversized file 400, and concurrent double-submit 409", async () => {

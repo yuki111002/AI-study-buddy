@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   "/attempts",
   "/quiz",
   "/results",
+  "/settings",
 ];
 
 export async function middleware(request: NextRequest) {
@@ -39,5 +40,6 @@ export const config = {
     "/attempts/:path*",
     "/quiz/:path*",
     "/results/:path*",
+    "/settings/:path*",
   ],
 };

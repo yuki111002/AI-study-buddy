@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getRequestUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { QUIZ_QUESTION_COUNT } from "@/lib/frustration";
+import {
+  QUIZ_QUESTION_COUNT,
+  normalizeBuddyCharacter,
+  normalizeBuddyLanguage,
+  normalizeBuddyMode,
+} from "@/lib/frustration";
 
 export async function GET(
   request: Request,
@@ -16,6 +21,9 @@ export async function GET(
   const session = await prisma.quizSession.findUnique({
     where: { id: sessionId },
     include: {
+      user: {
+        select: { buddyCharacter: true, buddyMode: true, buddyLanguage: true },
+      },
       deck: {
         include: {
           questions: { orderBy: { orderIndex: "asc" } },
@@ -27,6 +35,10 @@ export async function GET(
   if (!session || session.userId !== user.userId) {
     return NextResponse.json({ error: "Quiz session not found." }, { status: 404 });
   }
+
+  const buddyCharacter = normalizeBuddyCharacter(session.user?.buddyCharacter);
+  const buddyMode = normalizeBuddyMode(session.user?.buddyMode);
+  const buddyLanguage = normalizeBuddyLanguage(session.user?.buddyLanguage);
 
   const nextQ =
     session.status === "completed"
@@ -45,6 +57,9 @@ export async function GET(
       score: session.score,
       status: session.status,
     },
+    buddyCharacter,
+    buddyMode,
+    buddyLanguage,
     deckTitle: session.deck.title,
     totalQuestions: QUIZ_QUESTION_COUNT,
     currentQuestion: nextQ

@@ -16,6 +16,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
+import { Skeleton } from "@/components/Skeleton";
 
 interface DashboardData {
   user: { id: string; name: string; email: string };
@@ -124,14 +125,54 @@ export default function DashboardPage() {
             {data ? `Hey ${data.user.name}, ready to study?` : "Your Study Dashboard"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Track your 10-question quizzes, saved decks, and how hard you pushed Pip.
+            Track your 10-question quizzes, saved decks, and study streak.
           </p>
         </div>
 
         {loading && (
-          <div className="mt-10 flex items-center justify-center gap-2 rounded-2xl border border-border bg-card p-10 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
-            <span>Loading your study stats...</span>
+          <div role="status" aria-label="Loading dashboard" className="space-y-5 sm:space-y-6">
+            <span className="sr-only">Loading your study stats...</span>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-5 w-5 rounded-full" />
+                  </div>
+                  <Skeleton className="mt-3 h-9 w-20" />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {[0, 1].map((col) => (
+                <div
+                  key={col}
+                  className="rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-5"
+                >
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <Skeleton className="h-5 w-44" />
+                    <Skeleton className="h-8 w-20" />
+                  </div>
+                  <div className="space-y-3">
+                    {[0, 1, 2].map((row) => (
+                      <div
+                        key={row}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 sm:p-4"
+                      >
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <Skeleton className="h-4 w-3/4" />
+                          <Skeleton className="h-3 w-1/2" />
+                        </div>
+                        <Skeleton className="h-10 w-24 shrink-0" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -144,7 +185,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => void loadDashboard()}
-              className="min-h-11 rounded-xl bg-destructive px-4 py-2 text-xs font-bold text-on-destructive cursor-pointer"
+              className="min-h-11 rounded-xl bg-destructive px-4 py-2 text-xs font-bold text-on-destructive transition-all duration-200 active:scale-[0.98] cursor-pointer"
             >
               Retry
             </button>
@@ -158,7 +199,7 @@ export default function DashboardPage() {
               aria-label="Study statistics"
               className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4"
             >
-              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Quizzes Completed
@@ -170,7 +211,7 @@ export default function DashboardPage() {
                 </p>
               </div>
 
-              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Average Score
@@ -182,7 +223,7 @@ export default function DashboardPage() {
                 </p>
               </div>
 
-              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Peak Frustration Survived
@@ -205,7 +246,7 @@ export default function DashboardPage() {
                   </h2>
                   <Link
                     href="/decks"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-1.5 sm:px-3 sm:text-sm"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary transition-all duration-200 hover:bg-primary/10 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-1.5 sm:px-3 sm:text-sm"
                   >
                     See more
                     <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -244,7 +285,7 @@ export default function DashboardPage() {
                     </p>
                     <Link
                       href="/create"
-                      className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary"
+                      className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary transition-all duration-200 hover:bg-secondary active:scale-[0.98]"
                     >
                       Create Deck
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -262,7 +303,7 @@ export default function DashboardPage() {
                       return (
                         <li
                           key={deck.id}
-                          className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 sm:gap-4 sm:p-4"
+                          className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 transition-all duration-200 hover:border-primary/30 sm:gap-4 sm:p-4"
                         >
                           <div className="min-w-0 flex-1 basis-40 sm:basis-56">
                             <p className="leading-snug font-bold text-foreground [overflow-wrap:anywhere]">
@@ -280,7 +321,7 @@ export default function DashboardPage() {
                             {deck.activeSession && (
                               <Link
                                 href={`/quiz/${deck.activeSession.id}`}
-                                className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5"
+                                className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary shadow-sm transition-all duration-200 hover:bg-secondary active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5"
                               >
                                 <Play
                                   className="h-3.5 w-3.5 shrink-0"
@@ -300,7 +341,7 @@ export default function DashboardPage() {
                               onClick={() =>
                                 void handleDeckAction(deck.id, "retake")
                               }
-                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 sm:px-3.5"
+                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition-all duration-200 hover:bg-primary/15 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 sm:px-3.5"
                             >
                               {isRetaking ? (
                                 <Loader2
@@ -315,28 +356,29 @@ export default function DashboardPage() {
                               )}
                               {isRetaking ? "Starting..." : "Retake"}
                             </button>
-
-                            <button
-                              type="button"
-                              disabled={Boolean(busyAction)}
-                              onClick={() =>
-                                void handleDeckAction(deck.id, "regenerate")
-                              }
-                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 sm:px-3.5"
-                            >
-                              {isRegenerating ? (
-                                <Loader2
-                                  className="h-3.5 w-3.5 animate-spin text-primary"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <Sparkles
-                                  className="h-3.5 w-3.5 text-primary"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              {isRegenerating ? "Generating..." : "New Questions"}
-                            </button>
+                            {!deck.activeSession && (
+                              <button
+                                type="button"
+                                disabled={Boolean(busyAction)}
+                                onClick={() =>
+                                  void handleDeckAction(deck.id, "regenerate")
+                                }
+                                className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground transition-all duration-200 hover:bg-muted active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 sm:px-3.5"
+                              >
+                                {isRegenerating ? (
+                                  <Loader2
+                                    className="h-3.5 w-3.5 animate-spin text-primary"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Sparkles
+                                    className="h-3.5 w-3.5 text-primary"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {isRegenerating ? "Generating..." : "New Questions"}
+                              </button>
+                            )}
                           </div>
                         </li>
                       );
@@ -353,7 +395,7 @@ export default function DashboardPage() {
                   </h2>
                   <Link
                     href="/attempts"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-1.5 sm:px-3 sm:text-sm"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary transition-all duration-200 hover:bg-primary/10 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-1.5 sm:px-3 sm:text-sm"
                   >
                     See more
                     <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -366,7 +408,7 @@ export default function DashboardPage() {
                       No attempts recorded yet
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Start a quiz and see if you can keep Pip chill!
+                      Start a quiz and see how well you score!
                     </p>
                   </div>
                 ) : (
@@ -380,7 +422,7 @@ export default function DashboardPage() {
                         <li key={session.id} className="min-w-0">
                           <Link
                             href={href}
-                            className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 transition hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:p-4"
+                            className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 transition-all duration-200 hover:border-primary/40 hover:bg-muted/50 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:p-4"
                           >
                             <div className="min-w-0 flex-1 basis-40 sm:basis-52">
                               <p className="leading-snug font-bold text-foreground [overflow-wrap:anywhere]">

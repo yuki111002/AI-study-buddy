@@ -1,11 +1,100 @@
 import { NextResponse } from "next/server";
+import { getAllAudioBase64 } from "google-tts-api";
+import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { z } from "zod";
 import { getRequestUser } from "@/lib/session";
+import {
+  BUDDY_CHARACTERS,
+  BUDDY_LANGUAGES,
+  type BuddyCharacter,
+} from "@/lib/frustration";
+
+export const runtime = "nodejs";
+
+const ENGLISH_VOICE_CANDIDATES: Record<BuddyCharacter, readonly string[]> = {
+  nanay: ["en-PH-RosaNeural"],
+  tatay: ["en-PH-JamesNeural", "fil-PH-AngeloNeural"],
+  pip: ["en-US-AriaNeural"],
+};
+
+const EDGE_PITCH_OFFSET: Record<BuddyCharacter, string> = {
+  nanay: "-8%",
+  tatay: "-4%",
+  pip: "+0%",
+};
+
+const EDGE_CONNECT_TIMEOUT_MS = 4500;
+const EDGE_SYNTH_TIMEOUT_MS = 6500;
+const GOOGLE_TTS_TIMEOUT_MS = 8000;
 
 const voiceSchema = z.object({
-  text: z.string().trim().min(1).max(400),
-  frustrationScore: z.number().min(0).max(100).default(0),
+  text: z.string().trim().min(1).max(1000),
+  character: z.enum(BUDDY_CHARACTERS).default("pip"),
+  language: z.enum(BUDDY_LANGUAGES).default("en"),
+  mood: z
+    .enum(["chill", "annoyed", "stressed", "frustrated", "meltdown", "happy"])
+    .optional(),
+  rate: z.number().min(0.5).max(2.0).optional(),
+  pitch: z.number().min(0.5).max(2.0).optional(),
+  frustrationScore: z.number().min(0).max(100).optional(),
 });
+
+function escapeSsmlText(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+async function synthesizeWithEdgeVoice(
+  voiceName: string,
+  escapedText: string,
+  prosody: { rate: string; pitch: string }
+): Promise<Buffer> {
+  const tts = new MsEdgeTTS({
+    connectionTimeoutMs: EDGE_CONNECT_TIMEOUT_MS,
+    synthesisTimeoutMs: EDGE_SYNTH_TIMEOUT_MS,
+  });
+
+  try {
+    await tts.setMetadata(
+      voiceName,
+      OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
+    );
+    const { audioStream } = tts.toStream(escapedText, prosody);
+
+    const chunks: Buffer[] = [];
+    for await (const chunk of audioStream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+
+    const audio = Buffer.concat(chunks);
+    if (audio.length === 0) {
+      throw new Error(`Empty audio stream from ${voiceName}`);
+    }
+    return audio;
+  } finally {
+    tts.close();
+  }
+}
+
+async function synthesizeTagalogWithGoogle(text: string): Promise<Buffer> {
+  const parts = await getAllAudioBase64(text, {
+    lang: "tl",
+    slow: false,
+    timeout: GOOGLE_TTS_TIMEOUT_MS,
+  });
+  const buffers = parts
+    .map((part) => Buffer.from(part.base64, "base64"))
+    .filter((buf) => buf.length > 0);
+  const audio = Buffer.concat(buffers);
+  if (audio.length === 0) {
+    throw new Error("Empty audio returned from Google TTS");
+  }
+  return audio;
+}
 
 export async function POST(request: Request) {
   const user = await getRequestUser(request);
@@ -28,57 +117,58 @@ export async function POST(request: Request) {
     );
   }
 
-  const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
-  if (!apiKey) {
-    return NextResponse.json(
-      { fallback: "speechSynthesis", reason: "ELEVENLABS_API_KEY not configured" },
-      { status: 501 }
-    );
-  }
+  const { text, character, language } = parsed.data;
 
-  const voiceId = process.env.ELEVENLABS_VOICE_ID?.trim() || "EXAVITQu4vr4xnSDxMaL";
-  const stability = Math.max(0.2, 0.75 - (parsed.data.frustrationScore / 100) * 0.45);
-
-  try {
-    const upstream = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`,
-      {
-        method: "POST",
+  if (language === "tl") {
+    try {
+      const audio = await synthesizeTagalogWithGoogle(text);
+      return new NextResponse(new Uint8Array(audio), {
+        status: 200,
         headers: {
-          "xi-api-key": apiKey,
-          "Content-Type": "application/json",
-          Accept: "audio/mpeg",
+          "Content-Type": "audio/mpeg",
+          "Cache-Control": "no-store",
         },
-        body: JSON.stringify({
-          text: parsed.data.text,
-          model_id: "eleven_turbo_v2_5",
-          voice_settings: {
-            stability,
-            similarity_boost: 0.75,
-          },
-        }),
-      }
-    );
-
-    if (!upstream.ok) {
+      });
+    } catch (err) {
+      const reason =
+        err instanceof Error ? err.message : "Google TTS synthesis failed";
       return NextResponse.json(
-        { fallback: "speechSynthesis", reason: `Upstream status ${upstream.status}` },
-        { status: 502 }
+        { fallback: "speechSynthesis", reason },
+        { status: 503 }
       );
     }
-
-    const audioBytes = await upstream.arrayBuffer();
-    return new NextResponse(audioBytes, {
-      status: 200,
-      headers: {
-        "Content-Type": "audio/mpeg",
-        "Cache-Control": "no-store",
-      },
-    });
-  } catch {
-    return NextResponse.json(
-      { fallback: "speechSynthesis", reason: "Upstream voice request failed" },
-      { status: 502 }
-    );
   }
+
+  const escapedText = escapeSsmlText(text);
+  // Keep SSML rate neutral so client audio.playbackRate applies the exact +0.2 speed boost consistently
+  const prosody = {
+    rate: "+0%",
+    pitch: EDGE_PITCH_OFFSET[character] ?? "+0%",
+  };
+
+  let lastReason = "Edge TTS synthesis failed";
+  for (const voiceName of ENGLISH_VOICE_CANDIDATES[character]) {
+    try {
+      const audio = await synthesizeWithEdgeVoice(
+        voiceName,
+        escapedText,
+        prosody
+      );
+      return new NextResponse(new Uint8Array(audio), {
+        status: 200,
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (err) {
+      lastReason =
+        err instanceof Error ? err.message : "Edge TTS synthesis failed";
+    }
+  }
+
+  return NextResponse.json(
+    { fallback: "speechSynthesis", reason: lastReason },
+    { status: 503 }
+  );
 }

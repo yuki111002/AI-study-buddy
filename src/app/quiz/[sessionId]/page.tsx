@@ -7,12 +7,21 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
+  LogOut,
   XCircle,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { CornerBuddy } from "@/components/CornerBuddy";
+import { Skeleton } from "@/components/Skeleton";
 import { useBuddyVoice } from "@/hooks/useBuddyVoice";
-import type { BuddyVisualMood, MoodState } from "@/lib/frustration";
+import {
+  BUDDY_NAMES,
+  type BuddyCharacter,
+  type BuddyLanguage,
+  type BuddyMode,
+  type BuddyVisualMood,
+  type MoodState,
+} from "@/lib/frustration";
 
 interface SanitizedQuestion {
   id: string;
@@ -35,6 +44,9 @@ interface QuizStateResponse {
   };
   deckTitle: string;
   totalQuestions: number;
+  buddyCharacter?: BuddyCharacter;
+  buddyMode?: BuddyMode;
+  buddyLanguage?: BuddyLanguage;
   currentQuestion: SanitizedQuestion | null;
 }
 
@@ -73,6 +85,7 @@ export default function QuizPage() {
   const [dialogue, setDialogue] = useState(
     "Alright, eyes on the question. Show me you actually read your notes!"
   );
+  const [pendingExitHref, setPendingExitHref] = useState<string | null>(null);
 
   const { speak, stop, isSpeaking, muted, toggleMute } = useBuddyVoice();
 
@@ -94,6 +107,11 @@ export default function QuizPage() {
       }
       setQuiz(data);
       setVisualMood(data.session.moodState);
+      if (data.buddyLanguage === "tl") {
+        setDialogue(
+          "Handa ka na ba? Basahin nang mabuti ang tanong at ipakita ang iyong pinag-aralan!"
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load quiz.");
     } finally {
@@ -128,6 +146,9 @@ export default function QuizPage() {
         }
       );
       const data = (await res.json().catch(() => ({}))) as Partial<AnswerFeedback> & {
+        buddyCharacter?: BuddyCharacter;
+        buddyMode?: BuddyMode;
+        buddyLanguage?: BuddyLanguage;
         error?: string;
       };
       if (!res.ok) {
@@ -182,7 +203,9 @@ export default function QuizPage() {
       void speak(
         spokenLine,
         fullFeedback.frustrationScore,
-        fullFeedback.visualMood
+        fullFeedback.visualMood,
+        data.buddyCharacter ?? quiz.buddyCharacter ?? "pip",
+        data.buddyLanguage ?? quiz.buddyLanguage ?? "en"
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not grade answer.");
@@ -227,21 +250,82 @@ export default function QuizPage() {
   }
 
   const frustrationScore = quiz?.session.frustrationScore ?? 0;
+  const buddyCharacter: BuddyCharacter = quiz?.buddyCharacter ?? "pip";
+  const buddyMode: BuddyMode = quiz?.buddyMode ?? "patient";
+  const buddyName = BUDDY_NAMES[buddyCharacter];
   const questionNumber = quiz?.currentQuestion
     ? quiz.currentQuestion.orderIndex + 1
     : 1;
   const totalQuestions = quiz?.totalQuestions ?? 10;
+  const isQuizActive = Boolean(
+    quiz && quiz.session.status === "in_progress" && !feedback?.isCompleted
+  );
+
+  useEffect(() => {
+    if (!isQuizActive) return;
+    function handleBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isQuizActive]);
+
+  useEffect(() => {
+    if (!pendingExitHref) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setPendingExitHref(null);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [pendingExitHref]);
+
+  function handleNavAttempt(
+    href: string,
+    event: React.MouseEvent<HTMLAnchorElement>
+  ) {
+    if (!isQuizActive) return;
+    event.preventDefault();
+    setPendingExitHref(href);
+  }
+
+  function handleConfirmExit() {
+    if (!pendingExitHref) return;
+    const target = pendingExitHref;
+    stop();
+    setPendingExitHref(null);
+    router.push(target);
+  }
 
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-background pb-8">
-      <AppNav />
+      <AppNav onNavigate={handleNavAttempt} />
 
       <main className="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-10">
-        <div className="mx-auto w-full max-w-4xl lg:mx-0 lg:max-w-[calc(100%-26rem)]">
+        <div className="mx-auto w-full max-w-4xl lg:max-w-[1520px] lg:grid lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-8 lg:items-start">
+          <div className="min-w-0">
         {loading && !quiz && (
-          <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
-            <span>Loading your quiz...</span>
+          <div role="status" aria-label="Loading quiz" className="space-y-4">
+            <span className="sr-only">Loading your quiz...</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="space-y-2">
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-7 w-48" />
+              </div>
+              <Skeleton className="h-10 w-24" />
+            </div>
+            <Skeleton className="h-2.5 w-full rounded-full" />
+            <div className="rounded-3xl border border-border bg-card p-4 shadow-md sm:p-6">
+              <Skeleton className="h-6 w-11/12" />
+              <Skeleton className="mt-2 h-6 w-2/3" />
+              <div className="mt-6 space-y-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-14 w-full rounded-2xl" />
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
@@ -272,9 +356,21 @@ export default function QuizPage() {
                   Question {questionNumber} of {totalQuestions}
                 </h1>
               </div>
-              <div className="rounded-xl border border-border bg-card px-3.5 py-2 text-sm font-bold text-foreground">
-                Score: <span className="text-primary">{quiz.session.score}</span>/
-                {totalQuestions}
+              <div className="flex items-center gap-2">
+                <div className="rounded-xl border border-border bg-card px-3.5 py-2 text-sm font-bold text-foreground">
+                  Score: <span className="text-primary">{quiz.session.score}</span>/
+                  {totalQuestions}
+                </div>
+                {isQuizActive && (
+                  <button
+                    type="button"
+                    onClick={() => setPendingExitHref("/dashboard")}
+                    className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer sm:text-sm"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Exit Quiz</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -356,9 +452,9 @@ export default function QuizPage() {
                       aria-pressed={isPendingPick || isPicked}
                       disabled={Boolean(feedback) || submitting || loading}
                       onClick={() => void handleSelectOption(idx)}
-                      className={`flex min-h-14 w-full touch-manipulation items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left text-base font-semibold transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      className={`flex min-h-14 w-full touch-manipulation items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left text-base font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                         !feedback && !submitting && !loading
-                          ? "cursor-pointer active:scale-[0.99]"
+                          ? "cursor-pointer active:scale-[0.98]"
                           : "cursor-default"
                       } ${buttonClasses}`}
                     >
@@ -415,13 +511,13 @@ export default function QuizPage() {
                 {submitting && (
                   <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-primary">
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Pip is checking your answer...
+                    {buddyName} is checking your answer...
                   </div>
                 )}
 
                 {feedback && (
                   <div
-                    className={`mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 sm:px-5 ${
+                    className={`animate-bubble-in mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 sm:px-5 ${
                       feedback.isCorrect
                         ? "border-emerald-200 bg-emerald-50/70"
                         : "border-rose-200 bg-rose-50/70"
@@ -434,13 +530,13 @@ export default function QuizPage() {
                     >
                       {feedback.isCorrect
                         ? "Correct! Nice work."
-                        : "Not quite! Check Pip's explanation below."}
+                        : `Not quite! Check ${buddyName}'s explanation.`}
                     </p>
                     <button
                       type="button"
                       disabled={loading}
                       onClick={() => void handleNext()}
-                      className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                      className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary shadow-sm transition-all duration-200 hover:bg-secondary active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
                     >
                       {feedback.isCompleted ? "See Final Results" : "Next Question"}
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -452,20 +548,66 @@ export default function QuizPage() {
           </div>
         )}
 
-        {/* Below question card on mobile, floating bottom-right corner dock on desktop */}
-        <div className="mt-6 lg:mt-0">
-          <CornerBuddy
-            mood={visualMood}
-            isSpeaking={isSpeaking}
-            dialogue={dialogue}
-            frustrationScore={frustrationScore}
-            muted={muted}
-            onToggleMute={toggleMute}
-            variant="fixed"
-          />
-        </div>
+        {/* Below question card on mobile, right companion column on lg+ desktop */}
+          </div>
+          <div className="mt-6 lg:mt-0 lg:min-w-0">
+            <CornerBuddy
+              mood={visualMood}
+              isSpeaking={isSpeaking}
+              dialogue={dialogue}
+              frustrationScore={frustrationScore}
+              muted={muted}
+              onToggleMute={toggleMute}
+              variant="sidebar"
+              character={buddyCharacter}
+              buddyMode={buddyMode}
+            />
+          </div>
         </div>
       </main>
+
+      {pendingExitHref && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setPendingExitHref(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leave-quiz-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="animate-modal-in w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl"
+          >
+            <h2
+              id="leave-quiz-modal-title"
+              className="text-lg font-bold text-foreground"
+            >
+              Leave Quiz?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Your progress (Question {questionNumber} of {totalQuestions}) is
+              saved as a draft. You can continue anytime from your Saved Study
+              Decks.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingExitHref(null)}
+                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition-all duration-200 hover:bg-muted active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+              >
+                Stay in Quiz
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmExit}
+                className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-sm transition-all duration-200 hover:bg-secondary active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+              >
+                Save Draft &amp; Exit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

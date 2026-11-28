@@ -7,6 +7,9 @@ import {
   calculateNextFrustration,
   getClosingReaction,
   mapMoodState,
+  normalizeBuddyCharacter,
+  normalizeBuddyLanguage,
+  normalizeBuddyMode,
   type BuddyVisualMood,
 } from "@/lib/frustration";
 import { generateBuddyReaction } from "@/lib/ai";
@@ -44,6 +47,9 @@ export async function POST(
   const session = await prisma.quizSession.findUnique({
     where: { id: sessionId },
     include: {
+      user: {
+        select: { buddyCharacter: true, buddyMode: true, buddyLanguage: true },
+      },
       deck: {
         include: {
           questions: { orderBy: { orderIndex: "asc" } },
@@ -79,10 +85,14 @@ export async function POST(
     );
   }
 
+  const buddyCharacter = normalizeBuddyCharacter(session.user?.buddyCharacter);
+  const buddyMode = normalizeBuddyMode(session.user?.buddyMode);
+  const buddyLanguage = normalizeBuddyLanguage(session.user?.buddyLanguage);
   const isCorrect = parsed.data.selectedIndex === currentQuestion.correctIndex;
   const frustrationScore = calculateNextFrustration(
     session.frustrationScore,
-    isCorrect
+    isCorrect,
+    buddyMode
   );
   const peakFrustration = Math.max(session.peakFrustration, frustrationScore);
   const moodState = mapMoodState(frustrationScore);
@@ -104,10 +114,20 @@ export async function POST(
     baseExplanation: currentQuestion.explanation,
     attemptIndex: session.currentIndex,
     recentBuddyLines: session.attempts.slice(-3).map((a) => a.buddyLine),
+    buddyCharacter,
+    buddyMode,
+    buddyLanguage,
   });
 
   const closing = isCompleted
-    ? getClosingReaction(score, QUIZ_QUESTION_COUNT, peakFrustration)
+    ? getClosingReaction(
+        score,
+        QUIZ_QUESTION_COUNT,
+        peakFrustration,
+        buddyCharacter,
+        buddyMode,
+        buddyLanguage
+      )
     : null;
 
   const CONFLICT_SENTINEL = "QUIZ_ANSWER_CONFLICT";
@@ -177,6 +197,9 @@ export async function POST(
     correctIndex: currentQuestion.correctIndex,
     explanation: reaction.explanation,
     buddyLine: reaction.buddyLine,
+    buddyCharacter,
+    buddyMode,
+    buddyLanguage,
     frustrationScore,
     peakFrustration,
     moodState,

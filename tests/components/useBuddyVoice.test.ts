@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { useBuddyVoice } from "@/hooks/useBuddyVoice";
 
 class FakeUtterance {
   text: string;
+  lang = "";
   pitch = 1;
   rate = 1;
   onstart: (() => void) | null = null;
@@ -19,6 +20,7 @@ class FakeUtterance {
 describe("useBuddyVoice hook", () => {
   const speakMock = vi.fn();
   const cancelMock = vi.fn();
+  let fetchMock: MockInstance<typeof globalThis.fetch>;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -31,9 +33,9 @@ describe("useBuddyVoice hook", () => {
         cancel: cancelMock,
       },
     });
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ fallback: "speechSynthesis" }), {
-        status: 501,
+        status: 503,
       })
     );
   });
@@ -43,7 +45,7 @@ describe("useBuddyVoice hook", () => {
     vi.unstubAllGlobals();
   });
 
-  it("falls back to Web Speech API with dynamic pitch/rate and tracks isSpeaking", async () => {
+  it("sends character, mood, clamped rate, and pitch to /api/voice and falls back to Web Speech API on 503", async () => {
     let lastUtterance: FakeUtterance | null = null;
     speakMock.mockImplementation((u: FakeUtterance) => {
       lastUtterance = u;
@@ -52,20 +54,104 @@ describe("useBuddyVoice hook", () => {
 
     const { result } = renderHook(() => useBuddyVoice());
     await act(async () => {
-      await result.current.speak("Come on, read the notes!", 80, "meltdown");
+      await result.current.speak(
+        "Anak, balikan mo ang iyong mga aralin!",
+        80,
+        "meltdown",
+        "nanay",
+        "tl"
+      );
     });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? "{}"));
+    expect(body.text).toBe("Anak, balikan mo ang iyong mga aralin!");
+    expect(body.character).toBe("nanay");
+    expect(body.language).toBe("tl");
+    expect(body.mood).toBe("meltdown");
+    expect(body.rate).toBeGreaterThanOrEqual(1.1);
+    expect(body.rate).toBeLessThanOrEqual(1.22);
+    expect(body.pitch).toBeGreaterThanOrEqual(0.86);
+    expect(body.pitch).toBeLessThanOrEqual(0.92);
 
     expect(speakMock).toHaveBeenCalledTimes(1);
     expect(lastUtterance).not.toBeNull();
-    expect(lastUtterance!.pitch).toBeGreaterThan(1.2);
-    expect(lastUtterance!.rate).toBeGreaterThanOrEqual(0.9);
-    expect(lastUtterance!.rate).toBeLessThanOrEqual(1.02);
+    expect(lastUtterance!.lang).toBe("fil-PH");
+    expect(lastUtterance!.pitch).toBeGreaterThanOrEqual(0.86);
+    expect(lastUtterance!.pitch).toBeLessThanOrEqual(0.92);
+    expect(lastUtterance!.rate).toBeGreaterThanOrEqual(1.1);
+    expect(lastUtterance!.rate).toBeLessThanOrEqual(1.22);
     expect(result.current.isSpeaking).toBe(true);
 
     act(() => {
       lastUtterance!.onend?.();
     });
     expect(result.current.isSpeaking).toBe(false);
+  });
+
+  it("plays server-side audio/mpeg when /api/voice succeeds without invoking speechSynthesis", async () => {
+    const playMock = vi.fn().mockResolvedValue(undefined);
+    const pauseMock = vi.fn();
+    const createdAudios: FakeAudio[] = [];
+
+    class FakeAudio {
+      src: string;
+      playbackRate = 1;
+      preservesPitch = false;
+      onplay: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(src: string) {
+        this.src = src;
+        createdAudios.push(this);
+      }
+      play = () => {
+        this.onplay?.();
+        return playMock();
+      };
+      pause = pauseMock;
+    }
+
+    vi.stubGlobal("Audio", FakeAudio);
+    const createUrlMock = vi.fn().mockReturnValue("blob:mock-audio");
+    const revokeUrlMock = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: createUrlMock,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      writable: true,
+      value: revokeUrlMock,
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array([1, 2, 3, 4]), {
+        status: 200,
+        headers: { "Content-Type": "audio/mpeg" },
+      })
+    );
+
+    const { result } = renderHook(() => useBuddyVoice());
+    await act(async () => {
+      await result.current.speak("Tama ka, anak!", 20, "happy", "tatay");
+    });
+
+    const createdAudio = createdAudios[0];
+    expect(playMock).toHaveBeenCalledTimes(1);
+    expect(speakMock).not.toHaveBeenCalled();
+    expect(createUrlMock).toHaveBeenCalledTimes(1);
+    expect(createdAudio?.preservesPitch).toBe(true);
+    expect(createdAudio?.playbackRate).toBeGreaterThanOrEqual(1.1);
+    expect(createdAudio?.playbackRate).toBeLessThanOrEqual(1.22);
+    expect(result.current.isSpeaking).toBe(true);
+
+    act(() => {
+      createdAudio?.onended?.();
+    });
+    expect(result.current.isSpeaking).toBe(false);
+    expect(revokeUrlMock).toHaveBeenCalledWith("blob:mock-audio");
   });
 
   it("suppresses speech when muted and cancels speech when toggling mute on", async () => {
@@ -78,7 +164,7 @@ describe("useBuddyVoice hook", () => {
     expect(cancelMock).toHaveBeenCalled();
 
     await act(async () => {
-      await result.current.speak("Should not speak", 40, "stressed");
+      await result.current.speak("Should not speak", 40, "stressed", "pip");
     });
     expect(speakMock).not.toHaveBeenCalled();
   });
@@ -95,14 +181,14 @@ describe("useBuddyVoice hook", () => {
 
     await expect(
       act(async () => {
-        await result.current.speak("Fallback text", 20, "annoyed");
+        await result.current.speak("Fallback text", 20, "annoyed", "pip");
       })
     ).resolves.not.toThrow();
   });
 
   it("does not speak after mute or stop is triggered while /api/voice fetch is in flight", async () => {
     let resolveFetch!: (value: Response) => void;
-    vi.spyOn(globalThis, "fetch").mockImplementationOnce(
+    fetchMock.mockImplementationOnce(
       () =>
         new Promise<Response>((resolve) => {
           resolveFetch = resolve;
@@ -112,10 +198,9 @@ describe("useBuddyVoice hook", () => {
     const { result } = renderHook(() => useBuddyVoice());
     let speakPromise!: Promise<void>;
     act(() => {
-      speakPromise = result.current.speak("Stale line", 60, "frustrated");
+      speakPromise = result.current.speak("Stale line", 60, "frustrated", "nanay");
     });
 
-    // User toggles mute while fetch is still pending
     act(() => {
       result.current.toggleMute();
     });
@@ -123,7 +208,7 @@ describe("useBuddyVoice hook", () => {
     await act(async () => {
       resolveFetch(
         new Response(JSON.stringify({ fallback: "speechSynthesis" }), {
-          status: 501,
+          status: 503,
         })
       );
       await speakPromise;
@@ -133,11 +218,11 @@ describe("useBuddyVoice hook", () => {
   });
 
   it("falls back cleanly to speechSynthesis when /api/voice fetch rejects", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("offline"));
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
 
     const { result } = renderHook(() => useBuddyVoice());
     await act(async () => {
-      await result.current.speak("Offline fallback", 40, "stressed");
+      await result.current.speak("Offline fallback", 40, "stressed", "tatay");
     });
 
     expect(speakMock).toHaveBeenCalledTimes(1);

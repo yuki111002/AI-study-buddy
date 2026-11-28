@@ -41,7 +41,7 @@ const MOCK_DASHBOARD = {
   recentSessions: [],
 };
 
-describe("DashboardPage saved deck actions", () => {
+describe("DashboardPage saved deck actions & skeleton loading", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -50,7 +50,15 @@ describe("DashboardPage saved deck actions", () => {
     vi.restoreAllMocks();
   });
 
-  it("supports instant Retake and always renders New Questions buttons without linking back to /create", async () => {
+  it("renders shimmer skeleton loaders while loading", () => {
+    vi.spyOn(globalThis, "fetch").mockReturnValueOnce(new Promise(() => {}));
+
+    render(<DashboardPage />);
+
+    expect(screen.getAllByTestId("skeleton").length).toBeGreaterThan(3);
+  });
+
+  it("shows Continue + Retake for ongoing decks and Retake + New Questions for completed decks", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -72,17 +80,18 @@ describe("DashboardPage saved deck actions", () => {
       name: /Retake/i,
     });
     expect(retakeButtons).toHaveLength(2);
+
     const continueLinks = screen.getAllByRole("link", {
       name: /Continue \(Q4\/10\)/i,
     });
     expect(continueLinks).toHaveLength(1);
     expect(continueLinks[0]).toHaveAttribute("href", "/quiz/sess_draft_42");
-    expect(
-      screen.getAllByRole("button", { name: /New Questions/i })
-    ).toHaveLength(2);
-    expect(
-      screen.queryByRole("link", { name: /New Questions/i })
-    ).not.toBeInTheDocument();
+
+    // Only deck_legacy (activeSession === null) renders New Questions
+    const newQuestionButtons = screen.getAllByRole("button", {
+      name: /New Questions/i,
+    });
+    expect(newQuestionButtons).toHaveLength(1);
 
     fireEvent.click(retakeButtons[0]);
     await waitFor(() => {
@@ -93,7 +102,7 @@ describe("DashboardPage saved deck actions", () => {
     });
   });
 
-  it("regenerates 10 fresh questions via POST /api/decks/[deckId]/regenerate even for older decks without saved sourceText", async () => {
+  it("calls POST /api/decks/[deckId]/regenerate when New Questions is clicked on a completed deck", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -115,10 +124,10 @@ describe("DashboardPage saved deck actions", () => {
 
     render(<DashboardPage />);
 
-    const regenButtons = await screen.findAllByRole("button", {
+    const regenBtn = await screen.findByRole("button", {
       name: /New Questions/i,
     });
-    fireEvent.click(regenButtons[1]);
+    fireEvent.click(regenBtn);
 
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/quiz/sess_regen_legacy");

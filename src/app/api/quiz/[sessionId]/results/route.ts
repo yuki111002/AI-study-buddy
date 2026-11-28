@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { getRequestUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { QUIZ_QUESTION_COUNT, getClosingReaction } from "@/lib/frustration";
+import {
+  QUIZ_QUESTION_COUNT,
+  getClosingReaction,
+  normalizeBuddyCharacter,
+  normalizeBuddyLanguage,
+  normalizeBuddyMode,
+} from "@/lib/frustration";
 
 export async function GET(
   request: Request,
@@ -16,6 +22,9 @@ export async function GET(
   const session = await prisma.quizSession.findUnique({
     where: { id: sessionId },
     include: {
+      user: {
+        select: { buddyCharacter: true, buddyMode: true, buddyLanguage: true },
+      },
       deck: true,
       attempts: {
         include: { question: true },
@@ -27,10 +36,17 @@ export async function GET(
     return NextResponse.json({ error: "Quiz session not found." }, { status: 404 });
   }
 
+  const buddyCharacter = normalizeBuddyCharacter(session.user?.buddyCharacter);
+  const buddyMode = normalizeBuddyMode(session.user?.buddyMode);
+  const buddyLanguage = normalizeBuddyLanguage(session.user?.buddyLanguage);
+
   const computedClosing = getClosingReaction(
     session.score,
     QUIZ_QUESTION_COUNT,
-    session.peakFrustration
+    session.peakFrustration,
+    buddyCharacter,
+    buddyMode,
+    buddyLanguage
   );
 
   const orderedAttempts = [...session.attempts]
@@ -61,6 +77,9 @@ export async function GET(
     frustrationScore: session.frustrationScore,
     peakFrustration: session.peakFrustration,
     moodState: session.moodState,
+    buddyCharacter,
+    buddyMode,
+    buddyLanguage,
     closingReaction: {
       mood: computedClosing.mood,
       line: session.closingReaction || computedClosing.line,

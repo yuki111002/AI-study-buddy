@@ -2,6 +2,9 @@ import { z } from "zod";
 import {
   QUIZ_QUESTION_COUNT,
   getFallbackBuddyReaction,
+  type BuddyCharacter,
+  type BuddyLanguage,
+  type BuddyMode,
   type MoodState,
 } from "./frustration";
 import { MAX_STUDY_TEXT_CHARS } from "./note-parser";
@@ -243,7 +246,8 @@ function ensureSentence(text: string): string {
 function ensureExplanationInBuddyLine(
   buddyLine: string,
   correctOption: string,
-  explanation: string
+  explanation: string,
+  buddyLanguage: BuddyLanguage = "en"
 ): string {
   const cleanLine = ensureSentence(buddyLine);
   const cleanOption = correctOption.trim();
@@ -255,7 +259,11 @@ function ensureExplanationInBuddyLine(
     !cleanOption || lowerLine.includes(cleanOption.toLowerCase());
 
   if (!hasOption) {
-    parts.push(`The right answer is "${cleanOption}".`);
+    parts.push(
+      buddyLanguage === "tl"
+        ? `Ang tamang sagot ay "${cleanOption}".`
+        : `The right answer is "${cleanOption}".`
+    );
   }
 
   if (cleanExplanation) {
@@ -270,6 +278,60 @@ function ensureExplanationInBuddyLine(
   return parts.filter(Boolean).join(" ");
 }
 
+function buildReactionPersonaPrompt(
+  buddyCharacter: BuddyCharacter,
+  buddyMode: BuddyMode,
+  buddyLanguage: BuddyLanguage
+): string {
+  if (buddyLanguage === "tl") {
+    const languageRule =
+      "Respond strictly in natural, fluent Tagalog only. Do not mix English words into your sentences (except proper nouns or exact answer options from the question).";
+
+    if (buddyCharacter === "nanay") {
+      if (buddyMode === "extreme") {
+        return `${languageRule} You are Nanay, a dramatic, strict-but-funny Filipino mother reacting aloud to your child ("anak") during a quiz with playful walis tambo comedy energy when they miss an answer. Keep it strictly playful, culturally relatable, and classroom-safe — never use slurs, threats of real harm, or cruel abuse.`;
+      }
+      return `${languageRule} You are Nanay, a warm, encouraging Filipino mother mentor reacting aloud to your child ("anak") during a quiz. Speak gently with calm, step-by-step explanations.`;
+    }
+
+    if (buddyCharacter === "tatay") {
+      if (buddyMode === "extreme") {
+        return `${languageRule} You are Tatay, a dramatic, strict-but-funny Filipino father reacting aloud to your child ("anak") during a quiz with playful sinturon comedy energy when they miss an answer. Keep it strictly playful, culturally relatable, and classroom-safe — never use slurs, threats of real harm, or cruel abuse.`;
+      }
+      return `${languageRule} You are Tatay, a warm, encouraging Filipino father mentor reacting aloud to your child ("anak") during a quiz. Speak steadily with calm, step-by-step explanations.`;
+    }
+
+    if (buddyMode === "extreme") {
+      return `${languageRule} You are Pip, a high-energy, dramatically expressive study-buddy friend reacting aloud to a student's quiz answer with playful, classroom-safe comedy.`;
+    }
+    return `${languageRule} You are Pip, an expressive, supportive study-buddy friend reacting aloud to a student's quiz answer with calm clarity.`;
+  }
+
+  // Pure English ("en")
+  const languageRule =
+    "Respond strictly in natural English only. Never mix Tagalog words or Filipino slang into your sentences.";
+
+  if (buddyCharacter === "nanay") {
+    if (buddyMode === "extreme") {
+      return `${languageRule} You are Nanay, a dramatic, strict-but-funny mother reacting aloud to your child during a quiz with playful broom-waving comedy energy (e.g., "Did you even study?!") when they miss an answer. Keep it strictly playful and classroom-safe — never use slurs, threats of real harm, or cruel abuse.`;
+    }
+    return `${languageRule} You are Nanay, a warm, encouraging mother mentor reacting aloud to your child during a quiz. Speak gently with calm, step-by-step explanations.`;
+  }
+
+  if (buddyCharacter === "tatay") {
+    if (buddyMode === "extreme") {
+      return `${languageRule} You are Tatay, a dramatic, strict-but-funny father reacting aloud to your child during a quiz with playful leather-belt comedy energy (e.g., "Did you even study?!") when they miss an answer. Keep it strictly playful and classroom-safe — never use slurs, threats of real harm, or cruel abuse.`;
+    }
+    return `${languageRule} You are Tatay, a warm, encouraging father mentor reacting aloud to your child during a quiz. Speak steadily with calm, step-by-step explanations.`;
+  }
+
+  if (buddyMode === "extreme") {
+    return `${languageRule} You are Pip, a high-energy, dramatically expressive study-buddy friend reacting aloud to a student's quiz answer with playful, classroom-safe comedy.`;
+  }
+
+  return `${languageRule} You are Pip, an expressive, supportive study-buddy friend reacting aloud to a student's quiz answer with calm clarity.`;
+}
+
 export async function generateBuddyReaction(input: {
   questionText: string;
   selectedOption: string;
@@ -280,7 +342,14 @@ export async function generateBuddyReaction(input: {
   baseExplanation: string;
   attemptIndex?: number;
   recentBuddyLines?: string[];
+  buddyCharacter?: BuddyCharacter;
+  buddyMode?: BuddyMode;
+  buddyLanguage?: BuddyLanguage;
 }): Promise<BuddyReactionResult> {
+  const buddyCharacter = input.buddyCharacter ?? "pip";
+  const buddyMode = input.buddyMode ?? "patient";
+  const buddyLanguage = input.buddyLanguage ?? "en";
+
   const fallback = getFallbackBuddyReaction({
     isCorrect: input.isCorrect,
     moodState: input.moodState,
@@ -288,19 +357,29 @@ export async function generateBuddyReaction(input: {
     correctOption: input.correctOption,
     baseExplanation: input.baseExplanation,
     variantSeed: input.attemptIndex,
+    buddyCharacter,
+    buddyMode,
+    buddyLanguage,
   });
 
   if (!process.env.GEMINI_API_KEY?.trim() && !process.env.GROQ_API_KEY?.trim()) {
     return fallback;
   }
 
+  const personaLine = buildReactionPersonaPrompt(
+    buddyCharacter,
+    buddyMode,
+    buddyLanguage
+  );
   const systemPrompt = [
-    "You are Pip, an expressive study-buddy friend reacting aloud to a student's quiz answer.",
+    personaLine,
     'Return ONLY valid JSON: {"buddyLine":string,"explanation":string}.',
     "Vary your phrasing every time and never repeat stock phrases or wording from avoidRepeating.",
-    "When isCorrect is false (especially in frustrated or meltdown moodState): buddyLine MUST be 2 to 3 natural spoken sentences staying in character as a frustrated study buddy that explicitly explain why selectedOption is wrong, state correctOption as the right answer, and explain why using referenceExplanation.",
+    "When isCorrect is false (especially in frustrated or meltdown moodState): buddyLine MUST be 2 to 3 natural spoken sentences staying in character that explicitly explain why selectedOption is wrong, state correctOption as the right answer, and explain why using referenceExplanation.",
     "When isCorrect is true: buddyLine should be 1 to 2 lively spoken sentences matching moodState and frustrationScore (playful, never cruel) while affirming correctOption and briefly referencing referenceExplanation.",
-    "explanation: 1 to 2 clear sentences explaining why correctOption is right.",
+    buddyLanguage === "tl"
+      ? "explanation: 1 to 2 clear sentences in fluent Tagalog explaining why correctOption is right."
+      : "explanation: 1 to 2 clear sentences in English explaining why correctOption is right.",
   ].join("\n");
 
   const userPrompt = JSON.stringify({
@@ -310,6 +389,9 @@ export async function generateBuddyReaction(input: {
     isCorrect: input.isCorrect,
     moodState: input.moodState,
     frustrationScore: input.frustrationScore,
+    buddyCharacter,
+    buddyMode,
+    buddyLanguage,
     referenceExplanation: input.baseExplanation,
     avoidRepeating: (input.recentBuddyLines ?? []).slice(-3),
   });
@@ -326,7 +408,8 @@ export async function generateBuddyReaction(input: {
       buddyLine: ensureExplanationInBuddyLine(
         parsed.buddyLine,
         input.correctOption,
-        finalExplanation
+        finalExplanation,
+        buddyLanguage
       ),
       explanation: finalExplanation,
     };

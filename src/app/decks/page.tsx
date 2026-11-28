@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
+import { Skeleton } from "@/components/Skeleton";
 
 interface DecksResponse {
   user: { id: string; name: string; email: string };
@@ -99,7 +100,7 @@ export default function DecksPage() {
         <div className="flex min-w-0 flex-col items-start gap-2">
           <Link
             href="/dashboard"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 py-1 text-sm font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 py-1 text-sm font-semibold text-primary transition-all duration-200 hover:bg-primary/10 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             Back to Dashboard
@@ -110,7 +111,7 @@ export default function DecksPage() {
               <span className="min-w-0 break-words">All Saved Study Decks</span>
             </h1>
             <p className="text-sm text-muted-foreground">
-              Retake any saved 10-question deck instantly or generate 10 fresh questions from your topic.
+              Continue an in-progress session or retake any saved 10-question deck instantly.
             </p>
           </div>
         </div>
@@ -138,9 +139,31 @@ export default function DecksPage() {
         )}
 
         {loading && (
-          <div className="mt-8 flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
-            <span>Loading your study decks...</span>
+          <div
+            role="status"
+            aria-label="Loading saved study decks"
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+          >
+            <span className="sr-only">Loading your study decks...</span>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+              >
+                <div className="space-y-2.5">
+                  <Skeleton className="h-5 w-3/4" />
+                  <div className="flex gap-3">
+                    <Skeleton className="h-3.5 w-20" />
+                    <Skeleton className="h-3.5 w-20" />
+                    <Skeleton className="h-3.5 w-20" />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Skeleton className="h-11 w-28" />
+                  <Skeleton className="h-11 w-24" />
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -153,7 +176,7 @@ export default function DecksPage() {
             <button
               type="button"
               onClick={() => void loadDecks()}
-              className="min-h-11 rounded-xl bg-destructive px-4 py-2 text-xs font-bold text-on-destructive cursor-pointer"
+              className="min-h-11 rounded-xl bg-destructive px-4 py-2 text-xs font-bold text-on-destructive transition-all duration-200 active:scale-[0.98] cursor-pointer"
             >
               Retry
             </button>
@@ -172,7 +195,7 @@ export default function DecksPage() {
                 </p>
                 <Link
                   href="/create"
-                  className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary"
+                  className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary transition-all duration-200 hover:bg-secondary active:scale-[0.98]"
                 >
                   <PlusCircle className="h-4 w-4" aria-hidden="true" />
                   Create Deck
@@ -198,7 +221,7 @@ export default function DecksPage() {
                   return (
                     <li
                       key={deck.id}
-                      className="flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+                      className="flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:border-primary/30 hover:shadow-md sm:p-5"
                     >
                       <div className="min-w-0">
                         <h2 className="text-base leading-snug font-bold text-foreground [overflow-wrap:anywhere]">
@@ -218,7 +241,7 @@ export default function DecksPage() {
                         {deck.activeSession && (
                           <Link
                             href={`/quiz/${deck.activeSession.id}`}
-                            className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-on-primary shadow-sm transition-all duration-200 hover:bg-secondary active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
                             <Play
                               className="h-3.5 w-3.5 shrink-0"
@@ -238,7 +261,7 @@ export default function DecksPage() {
                           onClick={() =>
                             void handleDeckAction(deck.id, "retake")
                           }
-                          className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                          className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-xs font-bold text-primary transition-all duration-200 hover:bg-primary/15 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
                         >
                           {isRetaking ? (
                             <Loader2
@@ -253,28 +276,29 @@ export default function DecksPage() {
                           )}
                           {isRetaking ? "Starting..." : "Retake"}
                         </button>
-
-                        <button
-                          type="button"
-                          disabled={Boolean(busyAction)}
-                          onClick={() =>
-                            void handleDeckAction(deck.id, "regenerate")
-                          }
-                          className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-background px-4 py-2 text-xs font-bold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
-                        >
-                          {isRegenerating ? (
-                            <Loader2
-                              className="h-3.5 w-3.5 animate-spin text-primary"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Sparkles
-                              className="h-3.5 w-3.5 text-primary"
-                              aria-hidden="true"
-                            />
-                          )}
-                          {isRegenerating ? "Generating..." : "New Questions"}
-                        </button>
+                        {!deck.activeSession && (
+                          <button
+                            type="button"
+                            disabled={Boolean(busyAction)}
+                            onClick={() =>
+                              void handleDeckAction(deck.id, "regenerate")
+                            }
+                            className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-background px-4 py-2 text-xs font-bold text-foreground transition-all duration-200 hover:bg-muted active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                          >
+                            {isRegenerating ? (
+                              <Loader2
+                                className="h-3.5 w-3.5 animate-spin text-primary"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Sparkles
+                                className="h-3.5 w-3.5 text-primary"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {isRegenerating ? "Generating..." : "New Questions"}
+                          </button>
+                        )}
                       </div>
                     </li>
                   );

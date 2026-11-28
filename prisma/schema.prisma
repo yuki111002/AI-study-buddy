@@ -9,14 +9,17 @@ datasource db {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  name         String
-  passwordHash String?
-  googleId     String?       @unique
-  createdAt    DateTime      @default(now())
-  decks        StudyDeck[]
-  sessions     QuizSession[]
+  id             String        @id @default(cuid())
+  email          String        @unique
+  name           String
+  passwordHash   String?
+  googleId       String?       @unique
+  buddyCharacter String        @default("pip")
+  buddyMode      String        @default("patient")
+  buddyLanguage  String        @default("en")
+  createdAt      DateTime      @default(now())
+  decks          StudyDeck[]
+  sessions       QuizSession[]
 }
 
 model StudyDeck {

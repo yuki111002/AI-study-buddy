@@ -493,4 +493,101 @@ describe("server-side AI service", () => {
     expect(rightFallback.buddyLine).toContain("Chloroplast");
     expect(rightFallback.buddyLine).toContain("Photosynthesis takes place in chloroplasts.");
   });
+
+  it("tailors system prompts for pure English (en) vs pure Tagalog (tl) with zero Taglish", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    const mockOk = () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      buddyLine:
+                        "Not Madrid — Ghent is the right answer! Rizal published it in Ghent in 1891.",
+                      explanation: "Rizal published El Filibusterismo in Ghent in 1891.",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockOk())
+      .mockResolvedValueOnce(mockOk())
+      .mockResolvedValueOnce(mockOk());
+
+    await generateBuddyReaction({
+      questionText: "Where was El Filibusterismo published?",
+      selectedOption: "Madrid",
+      correctOption: "Ghent",
+      isCorrect: false,
+      moodState: "annoyed",
+      frustrationScore: 20,
+      baseExplanation: "Rizal published El Filibusterismo in Ghent in 1891.",
+      buddyCharacter: "nanay",
+      buddyMode: "patient",
+      buddyLanguage: "en",
+    });
+
+    await generateBuddyReaction({
+      questionText: "Where was El Filibusterismo published?",
+      selectedOption: "Madrid",
+      correctOption: "Ghent",
+      isCorrect: false,
+      moodState: "meltdown",
+      frustrationScore: 100,
+      baseExplanation: "Rizal published El Filibusterismo in Ghent in 1891.",
+      buddyCharacter: "nanay",
+      buddyMode: "extreme",
+      buddyLanguage: "en",
+    });
+
+    await generateBuddyReaction({
+      questionText: "Where was El Filibusterismo published?",
+      selectedOption: "Madrid",
+      correctOption: "Ghent",
+      isCorrect: false,
+      moodState: "meltdown",
+      frustrationScore: 100,
+      baseExplanation: "Inilathala ni Rizal ang El Filibusterismo sa Ghent noong 1891.",
+      buddyCharacter: "tatay",
+      buddyMode: "extreme",
+      buddyLanguage: "tl",
+    });
+
+    const nanayPatientEnSys = String(
+      JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? "{}"))
+        .systemInstruction?.parts?.[0]?.text ?? ""
+    );
+    const nanayExtremeEnSys = String(
+      JSON.parse(String(fetchMock.mock.calls[1][1]?.body ?? "{}"))
+        .systemInstruction?.parts?.[0]?.text ?? ""
+    );
+    const tatayExtremeTlSys = String(
+      JSON.parse(String(fetchMock.mock.calls[2][1]?.body ?? "{}"))
+        .systemInstruction?.parts?.[0]?.text ?? ""
+    );
+
+    expect(nanayPatientEnSys.toLowerCase()).toContain("nanay");
+    expect(nanayPatientEnSys.toLowerCase()).toContain("english");
+    expect(nanayPatientEnSys.toLowerCase()).not.toContain("taglish");
+    expect(nanayPatientEnSys.toLowerCase()).not.toContain("anak");
+
+    expect(nanayExtremeEnSys.toLowerCase()).toContain("english");
+    expect(nanayExtremeEnSys.toLowerCase()).not.toContain("taglish");
+    expect(nanayExtremeEnSys.toLowerCase()).not.toContain("walis tambo");
+
+    expect(tatayExtremeTlSys.toLowerCase()).toContain("tatay");
+    expect(tatayExtremeTlSys.toLowerCase()).toContain("tagalog");
+    expect(tatayExtremeTlSys.toLowerCase()).not.toContain("taglish");
+    expect(tatayExtremeTlSys.toLowerCase()).not.toContain("leather belt");
+  });
 });
