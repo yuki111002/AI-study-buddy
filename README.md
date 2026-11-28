@@ -22,15 +22,19 @@ A full-stack, Vercel-ready **Next.js (App Router, TypeScript, Tailwind CSS)** st
    cp .env.example .env
    ```
    Fill in:
-   - `DATABASE_URL` — PostgreSQL connection string (Neon or Supabase free tier)
+   - `DATABASE_URL` — Pooled PostgreSQL connection string (`-pooler` endpoint from Neon)
+   - `DATABASE_URL_UNPOOLED` — Direct PostgreSQL connection string (used by Prisma `directUrl` for schema pushes & migrations)
    - `JWT_SECRET` — Any random 32+ character string
    - `GEMINI_API_KEY` — Free API key from [Google AI Studio](https://aistudio.google.com/apikey) *(or set `GROQ_API_KEY` as fallback)*
    - `ELEVENLABS_API_KEY` *(optional)* — Leave blank to use the browser Web Speech API automatically
+
+   *(If using Neon CLI, run `neon deploy` to pull `DATABASE_URL` and `DATABASE_URL_UNPOOLED` into `.env.local` automatically.)*
 
 3. **Push the Prisma schema to PostgreSQL:**
    ```bash
    npx prisma db push
    ```
+   *(If your Neon variables live in `.env.local`, load them first or run via `npx neon-env run -- npx prisma db push`.)*
 
 4. **Start the dev server:**
    ```bash
@@ -63,7 +67,8 @@ npx prisma db push
 3. Add these **Environment Variables** in Vercel Project Settings:
    | Variable | Required | Notes |
    | --- | --- | --- |
-   | `DATABASE_URL` | Yes | Your Neon or Supabase PostgreSQL URI |
+   | `DATABASE_URL` | Yes | Pooled PostgreSQL URI (`-pooler` endpoint on Neon) |
+   | `DATABASE_URL_UNPOOLED` | Yes | Direct (unpooled) PostgreSQL URI for Prisma migrations / `db push` |
    | `JWT_SECRET` | Yes | Random 32+ character secret for signing auth cookies |
    | `GEMINI_API_KEY` | Yes* | Primary AI provider (*or provide `GROQ_API_KEY`) |
    | `GROQ_API_KEY` | Optional | Automatic fallback if `GEMINI_API_KEY` is unset |

@@ -17,5 +17,7 @@ describe("project scaffold smoke check", () => {
     ]) {
       expect(schema).toContain(model);
     }
+    expect(schema).toContain('url       = env("DATABASE_URL")');
+    expect(schema).toContain('directUrl = env("DATABASE_URL_UNPOOLED")');
   });
 });
