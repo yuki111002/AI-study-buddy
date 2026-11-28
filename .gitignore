@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# Environment
+.env
+.env*.local
+
+# Logs & misc
+*.log
+.DS_Store
+Thumbs.db
+coverage/
+.superpowers/
