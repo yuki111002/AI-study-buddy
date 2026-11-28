@@ -9,12 +9,14 @@ const routerMock = { push: pushMock, replace: replaceMock };
 const speakMock = vi.fn();
 const stopMock = vi.fn();
 const toggleMuteMock = vi.fn();
+const unlockAudioMock = vi.fn();
 const voiceMock = {
   speak: speakMock,
   stop: stopMock,
   isSpeaking: false,
   muted: false,
   toggleMute: toggleMuteMock,
+  autoplayBlocked: false,
 };
 
 vi.mock("next/navigation", () => ({
@@ -25,6 +27,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/hooks/useBuddyVoice", () => ({
   useBuddyVoice: () => voiceMock,
+  unlockBuddyAudio: () => unlockAudioMock(),
 }));
 
 const INITIAL_QUIZ_RESPONSE = {
@@ -117,6 +120,14 @@ describe("QuizPage fast feedback & instant next question", () => {
     });
     expect(screen.getByLabelText("Wrong answer")).toBeInTheDocument();
     expect(screen.getByLabelText("Correct answer")).toBeInTheDocument();
+
+    // "Your answer" and "Correct" text badges are hidden on mobile (<sm) and shown on sm+
+    const yourAnswerBadge = screen.getByText("Your answer");
+    const correctBadge = screen.getByText("Correct");
+    expect(yourAnswerBadge.className).toContain("hidden");
+    expect(yourAnswerBadge.className).toContain("sm:inline-flex");
+    expect(correctBadge.className).toContain("hidden");
+    expect(correctBadge.className).toContain("sm:inline-flex");
 
     // Reaction appears only once (inside Pip's speech bubble), not duplicated under the options
     expect(
@@ -231,5 +242,48 @@ describe("QuizPage fast feedback & instant next question", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save Draft & Exit/i }));
     expect(stopMock).toHaveBeenCalled();
     expect(pushMock).toHaveBeenCalledWith("/settings");
+  });
+
+  it("unlocks mobile audio inside the See Final Results click before navigating to /results", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(INITIAL_QUIZ_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            isCorrect: true,
+            correctIndex: 1,
+            explanation: "Published in Ghent in 1891.",
+            buddyLine: "Great job!",
+            frustrationScore: 0,
+            peakFrustration: 0,
+            moodState: "chill",
+            visualMood: "happy",
+            score: 10,
+            wrongCount: 0,
+            currentIndex: 10,
+            isCompleted: true,
+            nextQuestion: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    render(<QuizPage />);
+    const ghentBtn = await screen.findByRole("button", { name: /Ghent/i });
+    fireEvent.click(ghentBtn);
+
+    const resultsBtn = await screen.findByRole("button", {
+      name: /See Final Results/i,
+    });
+    unlockAudioMock.mockClear();
+    fireEvent.click(resultsBtn);
+
+    expect(unlockAudioMock).toHaveBeenCalledTimes(1);
+    expect(pushMock).toHaveBeenCalledWith("/results/sess_1");
   });
 });

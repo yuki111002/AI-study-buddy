@@ -13,7 +13,7 @@ import {
 import { AppNav } from "@/components/AppNav";
 import { CornerBuddy } from "@/components/CornerBuddy";
 import { Skeleton } from "@/components/Skeleton";
-import { useBuddyVoice } from "@/hooks/useBuddyVoice";
+import { useBuddyVoice, unlockBuddyAudio } from "@/hooks/useBuddyVoice";
 import {
   BUDDY_NAMES,
   type BuddyCharacter,
@@ -222,6 +222,7 @@ export default function QuizPage() {
     setDialogue("");
     setVisualMood(feedback.moodState);
     if (feedback.isCompleted) {
+      unlockBuddyAudio();
       router.push(`/results/${sessionId}`);
       return;
     }
@@ -475,17 +476,17 @@ export default function QuizPage() {
                           />
                         )}
                         {feedback && isPicked && isRightAnswer && (
-                          <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                          <span className="hidden sm:inline-flex rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800">
                             Your answer
                           </span>
                         )}
                         {feedback && isPicked && !feedback.isCorrect && (
-                          <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-bold text-red-800">
+                          <span className="hidden sm:inline-flex rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-bold text-red-800">
                             Your answer
                           </span>
                         )}
                         {feedback && !isPicked && isRightAnswer && (
-                          <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                          <span className="hidden sm:inline-flex rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800">
                             Correct
                           </span>
                         )}

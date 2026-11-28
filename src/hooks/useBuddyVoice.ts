@@ -8,6 +8,67 @@ import {
   type BuddyVisualMood,
 } from "@/lib/frustration";
 
+const SILENT_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+// Module-level Audio element reused across client-side route transitions so iOS Safari keeps user-gesture unlock
+let sharedAudio: HTMLAudioElement | null = null;
+
+function getOrCreateSharedAudio(): HTMLAudioElement | null {
+  if (typeof Audio === "undefined") return null;
+  if (!sharedAudio || !(sharedAudio instanceof Audio)) {
+    sharedAudio = new Audio();
+  }
+  return sharedAudio;
+}
+
+export function unlockBuddyAudio(): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    const audio = getOrCreateSharedAudio();
+    if (audio) {
+      audio.muted = true;
+      audio.src = SILENT_WAV_DATA_URI;
+      const playResult = audio.play();
+      if (playResult && typeof playResult.then === "function") {
+        void playResult
+          .then(() => {
+            audio.pause();
+            audio.currentTime = 0;
+            audio.muted = false;
+          })
+          .catch(() => {
+            audio.muted = false;
+          });
+      } else {
+        audio.muted = false;
+      }
+    }
+  } catch {
+    // Ignore unlock failures on restricted browsers
+  }
+
+  try {
+    if (window.speechSynthesis && typeof SpeechSynthesisUtterance !== "undefined") {
+      window.speechSynthesis.resume?.();
+      const primer = new SpeechSynthesisUtterance("");
+      primer.volume = 0;
+      window.speechSynthesis.speak(primer);
+    }
+  } catch {
+    // Ignore speechSynthesis primer errors
+  }
+}
+
+function isNotAllowedError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.name === "NotAllowedError" ||
+    /notallowed|autoplay|user.*gesture|interact/i.test(err.message)
+  );
+}
+
 export interface UseBuddyVoiceReturn {
   speak: (
     text: string,
@@ -21,11 +82,13 @@ export interface UseBuddyVoiceReturn {
   muted: boolean;
   toggleMute: () => void;
   supported: boolean;
+  autoplayBlocked: boolean;
 }
 
 export function useBuddyVoice(): UseBuddyVoiceReturn {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const mutedRef = useRef(false);
   const requestIdRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -55,6 +118,7 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
+    setAutoplayBlocked(false);
   }, []);
 
   useEffect(() => {
@@ -111,21 +175,27 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
 
         if (mutedRef.current || requestIdRef.current !== currentId) return;
 
+        const audio = getOrCreateSharedAudio();
         if (
           res.ok &&
           res.headers.get("content-type")?.includes("audio/") &&
-          typeof Audio !== "undefined"
+          audio
         ) {
           const blob = await res.blob();
           if (mutedRef.current || requestIdRef.current !== currentId) return;
 
           const url = URL.createObjectURL(blob);
           audioUrlRef.current = url;
-          const audio = new Audio(url);
+          audio.pause();
+          audio.muted = false;
+          audio.src = url;
           audio.preservesPitch = true;
           audio.playbackRate = clampedRate;
           audioRef.current = audio;
-          audio.onplay = () => setIsSpeaking(true);
+          audio.onplay = () => {
+            setAutoplayBlocked(false);
+            setIsSpeaking(true);
+          };
           audio.onended = () => {
             setIsSpeaking(false);
             if (audioUrlRef.current) {
@@ -143,7 +213,15 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
           await audio.play();
           return;
         }
-      } catch {
+      } catch (err) {
+        if (audioUrlRef.current) {
+          URL.revokeObjectURL(audioUrlRef.current);
+          audioUrlRef.current = null;
+        }
+        setIsSpeaking(false);
+        if (isNotAllowedError(err)) {
+          setAutoplayBlocked(true);
+        }
         // Fall through to browser Web Speech API unless canceled/muted
       }
 
@@ -161,7 +239,10 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
       utterance.lang = buddyLanguage === "tl" ? "fil-PH" : "en-US";
       utterance.pitch = profile.pitch;
       utterance.rate = clampedRate;
-      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onstart = () => {
+        setAutoplayBlocked(false);
+        setIsSpeaking(true);
+      };
       utterance.onend = () => setIsSpeaking(false);
       utterance.onerror = () => setIsSpeaking(false);
       window.speechSynthesis.speak(utterance);
@@ -169,5 +250,13 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
     [stop]
   );
 
-  return { speak, stop, isSpeaking, muted, toggleMute, supported };
+  return {
+    speak,
+    stop,
+    isSpeaking,
+    muted,
+    toggleMute,
+    supported,
+    autoplayBlocked,
+  };
 }

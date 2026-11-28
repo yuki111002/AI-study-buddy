@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { useBuddyVoice } from "@/hooks/useBuddyVoice";
+import { useBuddyVoice, unlockBuddyAudio } from "@/hooks/useBuddyVoice";
 
 class FakeUtterance {
   text: string;
@@ -225,6 +225,70 @@ describe("useBuddyVoice hook", () => {
       await result.current.speak("Offline fallback", 40, "stressed", "tatay");
     });
 
+    expect(speakMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses the unlocked shared Audio element and sets autoplayBlocked + falls back to speechSynthesis on NotAllowedError", async () => {
+    const instances: FakeBlockedAudio[] = [];
+    const notAllowed = Object.assign(new Error("Autoplay blocked"), {
+      name: "NotAllowedError",
+    });
+
+    class FakeBlockedAudio {
+      src = "";
+      playbackRate = 1;
+      preservesPitch = false;
+      currentTime = 0;
+      muted = false;
+      onplay: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(src?: string) {
+        if (src) this.src = src;
+        instances.push(this);
+      }
+      play = vi.fn(() => {
+        if (this.src.startsWith("data:audio/wav")) {
+          return Promise.resolve();
+        }
+        return Promise.reject(notAllowed);
+      });
+      pause = vi.fn();
+    }
+
+    vi.stubGlobal("Audio", FakeBlockedAudio);
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockReturnValue("blob:closing-remarks"),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    });
+
+    // Unlock inside a user click gesture (primes shared Audio + speechSynthesis)
+    unlockBuddyAudio();
+    expect(instances).toHaveLength(1);
+    expect(speakMock).toHaveBeenCalledTimes(1);
+    speakMock.mockClear();
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array([1, 2, 3, 4]), {
+        status: 200,
+        headers: { "Content-Type": "audio/mpeg" },
+      })
+    );
+
+    const { result } = renderHook(() => useBuddyVoice());
+    await act(async () => {
+      await result.current.speak("Closing remarks!", 60, "frustrated", "nanay", "tl");
+    });
+
+    // Reused the exact same unlocked Audio instance
+    expect(instances).toHaveLength(1);
+    expect(result.current.autoplayBlocked).toBe(true);
     expect(speakMock).toHaveBeenCalledTimes(1);
   });
 });

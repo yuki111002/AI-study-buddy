@@ -9,6 +9,7 @@ const speakMock = vi.fn();
 const stopMock = vi.fn();
 const toggleMuteMock = vi.fn();
 let mockMuted = false;
+let mockAutoplayBlocked = false;
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ sessionId: "sess_1" }),
@@ -23,6 +24,7 @@ vi.mock("@/hooks/useBuddyVoice", () => ({
     isSpeaking: false,
     muted: mockMuted,
     toggleMute: toggleMuteMock,
+    autoplayBlocked: mockAutoplayBlocked,
   }),
 }));
 
@@ -48,6 +50,7 @@ describe("ResultsPage voice playback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockMuted = false;
+    mockAutoplayBlocked = false;
   });
 
   afterEach(() => {
@@ -130,5 +133,41 @@ describe("ResultsPage voice playback", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/decks/deck_1/retake", {
       method: "POST",
     });
+  });
+
+  it("auto-speaks closing remarks with the user's buddyCharacter and buddyLanguage and surfaces autoplay prompt when blocked", async () => {
+    mockAutoplayBlocked = true;
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ...MOCK_RESULTS,
+          buddyCharacter: "nanay",
+          buddyLanguage: "tl",
+          closingReaction: {
+            mood: "happy",
+            line: "Ang galing mo, anak! 8/10 — proud na proud si Nanay!",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    render(<ResultsPage />);
+
+    await waitFor(() => {
+      expect(speakMock).toHaveBeenCalledWith(
+        "Ang galing mo, anak! 8/10 — proud na proud si Nanay!",
+        MOCK_RESULTS.peakFrustration,
+        "happy",
+        "nanay",
+        "tl"
+      );
+    });
+    expect(
+      screen.getByRole("button", { name: /Play Nanay's Closing Remarks/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tap to hear Nanay's closing remarks/i)
+    ).toBeInTheDocument();
   });
 });

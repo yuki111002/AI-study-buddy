@@ -70,7 +70,8 @@ export default function ResultsPage() {
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
-  const { speak, stop, isSpeaking, muted, toggleMute } = useBuddyVoice();
+  const { speak, stop, isSpeaking, muted, toggleMute, autoplayBlocked } =
+    useBuddyVoice();
   const autoSpokenSessionRef = useRef<string | null>(null);
 
   async function handleRetryQuiz() {
@@ -167,7 +168,7 @@ export default function ResultsPage() {
     <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav />
 
-      <main className="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-10">
+      <main className="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-24 sm:px-6 sm:pt-6 sm:pb-10 lg:px-10">
         {loading && (
           <div role="status" aria-label="Loading quiz review" className="space-y-6">
             <span className="sr-only">Loading your quiz review...</span>
@@ -313,11 +314,24 @@ export default function ResultsPage() {
                       buddyLanguage
                     )
                   }
-                  className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-sm font-bold text-primary transition-all duration-200 hover:bg-primary/15 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                  className={`inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-all duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer ${
+                    autoplayBlocked
+                      ? "bg-primary text-on-primary shadow-md hover:bg-secondary"
+                      : "border border-primary/25 bg-primary/10 text-primary hover:bg-primary/15"
+                  }`}
                 >
                   <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Play {buddyName}&apos;s Closing Remarks
                 </button>
+                {autoplayBlocked && (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="text-xs font-semibold text-primary"
+                  >
+                    Tap to hear {buddyName}&apos;s closing remarks.
+                  </p>
+                )}
               </div>
             </section>
 
