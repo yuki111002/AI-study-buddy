@@ -5,7 +5,8 @@ interface StoredUser {
   id: string;
   email: string;
   name: string;
-  passwordHash: string;
+  passwordHash: string | null;
+  googleId?: string | null;
 }
 
 const users = new Map<string, StoredUser>();
@@ -26,11 +27,14 @@ vi.mock("@/lib/prisma", () => ({
         async ({
           data,
         }: {
-          data: { email: string; name: string; passwordHash: string };
+          data: { email: string; name: string; passwordHash?: string | null; googleId?: string | null };
         }) => {
           const user: StoredUser = {
             id: `user_${users.size + 1}`,
-            ...data,
+            email: data.email,
+            name: data.name,
+            passwordHash: data.passwordHash ?? null,
+            googleId: data.googleId ?? null,
           };
           users.set(user.email, user);
           return user;
@@ -146,5 +150,30 @@ describe("auth API routes", () => {
     const logoutRes = await logoutPost();
     expect(logoutRes.status).toBe(200);
     expect(logoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  it("returns 400 when a Google-only user (passwordHash === null) attempts password login", async () => {
+    users.set("googleuser@example.com", {
+      id: "user_google_1",
+      email: "googleuser@example.com",
+      name: "Google Learner",
+      passwordHash: null,
+      googleId: "google-sub-123",
+    });
+
+    const res = await loginPost(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "googleuser@example.com",
+          password: "SomePassword123!",
+        }),
+      })
+    );
+
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toMatch(/google/i);
   });
 });

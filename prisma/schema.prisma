@@ -12,7 +12,8 @@ model User {
   id           String        @id @default(cuid())
   email        String        @unique
   name         String
-  passwordHash String
+  passwordHash String?
+  googleId     String?       @unique
   createdAt    DateTime      @default(now())
   decks        StudyDeck[]
   sessions     QuizSession[]
@@ -23,6 +24,7 @@ model StudyDeck {
   userId        String
   title         String
   sourceSnippet String
+  sourceText    String?
   createdAt     DateTime      @default(now())
   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   questions     Question[]

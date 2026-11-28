@@ -99,6 +99,7 @@ export async function POST(request: Request) {
         userId: user.userId,
         title: finalTopic,
         sourceSnippet: sourceText.slice(0, 300),
+        sourceText,
         questions: {
           create: generated.slice(0, QUIZ_QUESTION_COUNT).map((q, index) => ({
             orderIndex: index,

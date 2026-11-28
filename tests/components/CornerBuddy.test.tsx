@@ -57,4 +57,27 @@ describe("CornerBuddy mascot component", () => {
     fireEvent.click(muteBtn);
     expect(onToggleMute).toHaveBeenCalledTimes(1);
   });
+
+  it("hides the speech bubble when dialogue is empty while keeping mood, frustration, and mute visible", () => {
+    render(
+      <CornerBuddy
+        mood="annoyed"
+        isSpeaking={false}
+        dialogue=""
+        frustrationScore={20}
+        muted={false}
+        onToggleMute={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByTestId("corner-buddy-svg")).toHaveAttribute(
+      "data-mood",
+      "annoyed"
+    );
+    expect(screen.getByText(/Pip · Annoyed \(20%\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /mute buddy voice/i })
+    ).toBeInTheDocument();
+  });
 });

@@ -17,13 +17,19 @@ function AuthFormContent() {
   const searchParams = useSearchParams();
   const initialMode =
     searchParams.get("mode") === "register" ? "register" : "login";
-  const nextPath = safeNextPath(searchParams.get("next"));
+  const rawNext = searchParams.get("next");
+  const nextPath = safeNextPath(rawNext);
+  const googleHref =
+    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+      ? `/api/auth/google?next=${encodeURIComponent(rawNext)}`
+      : "/api/auth/google";
+  const initialError = searchParams.get("error");
 
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -205,6 +211,42 @@ function AuthFormContent() {
             {mode === "register" ? "Create Account" : "Sign In"}
           </button>
         </form>
+
+        <div className="my-5 flex items-center gap-3" aria-hidden="true">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs font-semibold text-muted-foreground">or</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+
+        <a
+          href={googleHref}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-base font-bold text-foreground shadow-sm transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+        >
+          <svg
+            className="h-5 w-5 shrink-0"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              fill="#4285F4"
+              d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.88-3.02c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.27v3.12A12 12 0 0 0 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.6H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.4l4.01-3.12Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.6l4.01 3.12c.95-2.84 3.6-4.95 6.72-4.95Z"
+            />
+          </svg>
+          <span>Continue with Google</span>
+        </a>
       </div>
     </div>
   );

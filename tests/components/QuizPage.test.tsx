@@ -1,0 +1,192 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import QuizPage from "@/app/quiz/[sessionId]/page";
+
+const pushMock = vi.fn();
+const replaceMock = vi.fn();
+const routerMock = { push: pushMock, replace: replaceMock };
+const speakMock = vi.fn();
+const stopMock = vi.fn();
+const toggleMuteMock = vi.fn();
+const voiceMock = {
+  speak: speakMock,
+  stop: stopMock,
+  isSpeaking: false,
+  muted: false,
+  toggleMute: toggleMuteMock,
+};
+
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ sessionId: "sess_1" }),
+  useRouter: () => routerMock,
+  usePathname: () => "/quiz/sess_1",
+}));
+
+vi.mock("@/hooks/useBuddyVoice", () => ({
+  useBuddyVoice: () => voiceMock,
+}));
+
+const INITIAL_QUIZ_RESPONSE = {
+  session: {
+    id: "sess_1",
+    deckId: "deck_1",
+    currentIndex: 0,
+    frustrationScore: 0,
+    peakFrustration: 0,
+    moodState: "chill",
+    wrongCount: 0,
+    score: 0,
+    status: "in_progress",
+  },
+  deckTitle: "El Filibusterismo",
+  totalQuestions: 10,
+  currentQuestion: {
+    id: "q_1",
+    orderIndex: 0,
+    prompt: "Where was El Filibusterismo published?",
+    options: ["Madrid", "Ghent", "Manila", "Paris"],
+  },
+};
+
+describe("QuizPage fast feedback & instant next question", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("highlights clicked option immediately, distinguishes wrong vs correct after grading, and advances to next question without refetching", async () => {
+    let resolveAnswer!: (res: Response) => void;
+    const answerPromise = new Promise<Response>((resolve) => {
+      resolveAnswer = resolve;
+    });
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(INITIAL_QUIZ_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockReturnValueOnce(answerPromise);
+
+    render(<QuizPage />);
+
+    const madridBtn = await screen.findByRole("button", { name: /Madrid/i });
+    const ghentBtn = screen.getByRole("button", { name: /Ghent/i });
+
+    // Click wrong answer (Madrid) — should highlight immediately while in flight
+    fireEvent.click(madridBtn);
+    expect(madridBtn).toHaveAttribute("data-state", "checking");
+    expect(screen.getByText(/Pip is checking your answer/i)).toBeInTheDocument();
+
+    // Resolve grading with nextQuestion bundled
+    resolveAnswer(
+      new Response(
+        JSON.stringify({
+          isCorrect: false,
+          correctIndex: 1,
+          explanation: "El Filibusterismo was published in Ghent in 1891.",
+          buddyLine: "Not Madrid—Rizal printed it in Ghent!",
+          frustrationScore: 20,
+          peakFrustration: 20,
+          moodState: "annoyed",
+          visualMood: "annoyed",
+          score: 0,
+          wrongCount: 1,
+          currentIndex: 1,
+          isCompleted: false,
+          nextQuestion: {
+            id: "q_2",
+            orderIndex: 1,
+            prompt: "Who is the wealthy jeweler in the novel?",
+            options: ["Basilio", "Simoun", "Isagani", "Padre Damaso"],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    await waitFor(() => {
+      expect(madridBtn).toHaveAttribute("data-state", "wrong");
+      expect(ghentBtn).toHaveAttribute("data-state", "correct-answer");
+    });
+    expect(screen.getByLabelText("Wrong answer")).toBeInTheDocument();
+    expect(screen.getByLabelText("Correct answer")).toBeInTheDocument();
+
+    // Reaction appears only once (inside Pip's speech bubble), not duplicated under the options
+    expect(
+      screen.getAllByText("Not Madrid—Rizal printed it in Ghent!")
+    ).toHaveLength(1);
+    expect(
+      screen.queryByText("El Filibusterismo was published in Ghent in 1891.")
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Not quite! Frustration \+20/i)).toBeInTheDocument();
+
+    // Click Next Question — transitions immediately, clears Pip's speech bubble, stops voice, and keeps Pip's mood
+    fireEvent.click(screen.getByRole("button", { name: /Next Question/i }));
+
+    expect(
+      screen.getByText("Who is the wealthy jeweler in the novel?")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Question 2 of 10")).toBeInTheDocument();
+    expect(stopMock).toHaveBeenCalled();
+    expect(
+      screen.queryByText("Not Madrid—Rizal printed it in Ghent!")
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("corner-buddy-svg")).toHaveAttribute(
+      "data-mood",
+      "annoyed"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2); // 1 initial GET + 1 POST answer, ZERO refetch
+  });
+
+  it("marks selected correct option with green correct state and check icon", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(INITIAL_QUIZ_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            isCorrect: true,
+            correctIndex: 1,
+            explanation: "Published in Ghent in 1891.",
+            buddyLine: "Clean hit!",
+            frustrationScore: 0,
+            peakFrustration: 0,
+            moodState: "chill",
+            visualMood: "happy",
+            score: 1,
+            wrongCount: 0,
+            currentIndex: 1,
+            isCompleted: false,
+            nextQuestion: {
+              id: "q_2",
+              orderIndex: 1,
+              prompt: "Next prompt",
+              options: ["A", "B", "C", "D"],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    render(<QuizPage />);
+    const ghentBtn = await screen.findByRole("button", { name: /Ghent/i });
+    fireEvent.click(ghentBtn);
+
+    await waitFor(() => {
+      expect(ghentBtn).toHaveAttribute("data-state", "correct");
+    });
+    expect(screen.getByLabelText("Correct answer")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Wrong answer")).not.toBeInTheDocument();
+  });
+});

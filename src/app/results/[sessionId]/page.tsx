@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   Flame,
   LayoutDashboard,
   Loader2,
   PlusCircle,
+  RotateCcw,
   Trophy,
   Volume2,
   XCircle,
@@ -51,12 +52,42 @@ interface ResultsResponse {
 
 export default function ResultsPage() {
   const params = useParams<{ sessionId: string }>();
+  const router = useRouter();
   const sessionId = params.sessionId;
 
   const [results, setResults] = useState<ResultsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const { speak, stop, isSpeaking, muted, toggleMute } = useBuddyVoice();
+  const autoSpokenSessionRef = useRef<string | null>(null);
+
+  async function handleRetryQuiz() {
+    if (!results || retrying) return;
+    stop();
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      const res = await fetch(
+        `/api/decks/${encodeURIComponent(results.deckId)}/retake`,
+        { method: "POST" }
+      );
+      const body = (await res.json().catch(() => ({}))) as {
+        sessionId?: string;
+        error?: string;
+      };
+      if (!res.ok || !body.sessionId) {
+        throw new Error(body.error ?? "Unable to restart this quiz.");
+      }
+      router.push(`/quiz/${body.sessionId}`);
+    } catch (err) {
+      setRetryError(
+        err instanceof Error ? err.message : "Could not restart this quiz."
+      );
+      setRetrying(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -91,6 +122,22 @@ export default function ResultsPage() {
     };
   }, [sessionId, stop]);
 
+  useEffect(() => {
+    if (
+      !results ||
+      muted ||
+      autoSpokenSessionRef.current === results.sessionId
+    ) {
+      return;
+    }
+    autoSpokenSessionRef.current = results.sessionId;
+    void speak(
+      results.closingReaction.line,
+      results.peakFrustration,
+      results.closingReaction.mood
+    );
+  }, [results, muted, speak]);
+
   const percent = results
     ? Math.round((results.score / results.totalQuestions) * 100)
     : 0;
@@ -99,7 +146,7 @@ export default function ResultsPage() {
     <div className="min-h-screen bg-background">
       <AppNav />
 
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:py-10">
+      <main className="mx-auto w-full max-w-[1600px] px-6 py-10 sm:px-8 lg:px-12">
         {loading && (
           <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
@@ -152,36 +199,43 @@ export default function ResultsPage() {
                 <div className="mt-6 flex flex-wrap gap-3">
                   <button
                     type="button"
-                    onClick={() =>
-                      void speak(
-                        results.closingReaction.line,
-                        results.peakFrustration,
-                        results.closingReaction.mood
-                      )
-                    }
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-muted px-4 py-2 text-sm font-bold text-foreground transition hover:bg-primary/10 cursor-pointer"
+                    disabled={retrying}
+                    onClick={() => void handleRetryQuiz()}
+                    className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
                   >
-                    <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
-                    Hear Closing Reaction
+                    {retrying ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    {retrying ? "Starting..." : "Retry This Quiz"}
                   </button>
                   <Link
                     href="/create"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-sm font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <PlusCircle className="h-4 w-4" aria-hidden="true" />
                     New Quiz
                   </Link>
                   <Link
                     href="/dashboard"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-sm font-bold text-foreground transition hover:bg-muted"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-sm font-bold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <LayoutDashboard className="h-4 w-4 text-primary" aria-hidden="true" />
                     Dashboard
                   </Link>
                 </div>
+                {retryError && (
+                  <p
+                    role="alert"
+                    className="mt-3 text-xs font-semibold text-destructive"
+                  >
+                    {retryError}
+                  </p>
+                )}
               </div>
 
-              <div className="flex justify-center">
+              <div className="flex flex-col items-center gap-3 sm:items-end">
                 <CornerBuddy
                   mood={results.closingReaction.mood}
                   isSpeaking={isSpeaking}
@@ -191,6 +245,20 @@ export default function ResultsPage() {
                   onToggleMute={toggleMute}
                   variant="inline"
                 />
+                <button
+                  type="button"
+                  onClick={() =>
+                    void speak(
+                      results.closingReaction.line,
+                      results.peakFrustration,
+                      results.closingReaction.mood
+                    )
+                  }
+                  className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-sm font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                >
+                  <Volume2 className="h-4 w-4" aria-hidden="true" />
+                  Replay Pip&apos;s Reaction
+                </button>
               </div>
             </section>
 

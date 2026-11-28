@@ -1,11 +1,22 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useRef, useState } from "react";
-import { FileText, Loader2, Sparkles, Upload, X } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Check, FileText, Loader2, Sparkles, Upload, X } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 
 const MAX_CLIENT_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (fits under Vercel's 4.5 MB request body limit)
+const GENERATION_STAGES = [
+  "Reading your notes...",
+  "Crafting 10 questions...",
+  "Waking up your study buddy...",
+] as const;
+
+function getStageIndex(elapsedSeconds: number): number {
+  if (elapsedSeconds < 4) return 0;
+  if (elapsedSeconds < 16) return 1;
+  return 2;
+}
 
 function CreateQuizContent() {
   const router = useRouter();
@@ -17,6 +28,18 @@ function CreateQuizContent() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!generating) return;
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [generating]);
+
+  const activeStageIndex = getStageIndex(elapsedSeconds);
+  const activeStageLabel = GENERATION_STAGES[activeStageIndex];
 
   function handleFileChange(nextFile: File | null) {
     setError(null);
@@ -52,6 +75,7 @@ function CreateQuizContent() {
       return;
     }
 
+    setElapsedSeconds(0);
     setGenerating(true);
     try {
       const formData = new FormData();
@@ -91,7 +115,7 @@ function CreateQuizContent() {
     <div className="min-h-screen bg-background">
       <AppNav />
 
-      <main className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
+      <main className="mx-auto w-full max-w-5xl px-6 py-10 sm:px-8 sm:py-12 lg:px-12">
         <div className="rounded-3xl border border-border bg-card p-6 shadow-xl sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -206,12 +230,15 @@ function CreateQuizContent() {
             <button
               type="submit"
               disabled={generating}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 text-base font-bold text-on-primary shadow-md transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 text-base font-bold text-on-primary shadow-md transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:cursor-wait disabled:opacity-80"
             >
               {generating ? (
                 <>
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                  Pip is crafting your 10 questions...
+                  <span>{activeStageLabel}</span>
+                  <span className="ml-1 rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold tabular-nums">
+                    {elapsedSeconds}s
+                  </span>
                 </>
               ) : (
                 <>
@@ -220,6 +247,65 @@ function CreateQuizContent() {
                 </>
               )}
             </button>
+
+            {generating && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-2xl border border-primary/20 bg-primary/5 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-primary">
+                  <span>{activeStageLabel}</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {elapsedSeconds}s elapsed
+                  </span>
+                </div>
+                <p className="mt-1 text-xs font-medium text-muted-foreground">
+                  This usually takes around 30 to 60 seconds...
+                </p>
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+                    style={{
+                      width: `${Math.min(94, 14 + Math.round((elapsedSeconds / 45) * 78))}%`,
+                    }}
+                  />
+                </div>
+                <ol className="mt-3 space-y-1.5 text-xs">
+                  {GENERATION_STAGES.map((stage, idx) => {
+                    const isDone = idx < activeStageIndex;
+                    const isCurrent = idx === activeStageIndex;
+                    return (
+                      <li
+                        key={stage}
+                        className={`flex items-center gap-2 ${
+                          isCurrent
+                            ? "font-bold text-foreground"
+                            : isDone
+                              ? "font-semibold text-emerald-700"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {isDone ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                        ) : isCurrent ? (
+                          <Loader2
+                            className="h-3.5 w-3.5 animate-spin text-primary"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <span
+                            className="inline-block h-2 w-2 rounded-full bg-border mx-[3px]"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{stage}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
           </form>
         </div>
       </main>

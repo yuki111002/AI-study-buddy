@@ -34,8 +34,16 @@ describe("GET /api/dashboard", () => {
       {
         id: "deck_1",
         title: "Cell Biology",
+        sourceText: "Mitochondria generate ATP.",
         createdAt: new Date("2026-11-28T10:00:00Z"),
         _count: { questions: 10, sessions: 2 },
+      },
+      {
+        id: "deck_legacy",
+        title: "Legacy Deck",
+        sourceText: null,
+        createdAt: new Date("2026-11-27T10:00:00Z"),
+        _count: { questions: 10, sessions: 1 },
       },
     ]);
     mockFindSessions
@@ -87,7 +95,10 @@ describe("GET /api/dashboard", () => {
       averageScore: 70,
       peakFrustrationSurvived: 80,
     });
-    expect(data.decks).toHaveLength(1);
+    expect(data.decks).toHaveLength(2);
+    expect(data.decks[0].hasSourceText).toBe(true);
+    expect(data.decks[1].hasSourceText).toBe(false);
+    expect(data.decks[0].sourceText).toBeUndefined();
     expect(data.recentSessions).toHaveLength(2);
     // Verify completed stats are queried without the recentSessions take: 20 cap
     expect(mockFindSessions).toHaveBeenCalledTimes(2);

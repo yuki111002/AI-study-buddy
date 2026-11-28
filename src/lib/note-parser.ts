@@ -1,5 +1,23 @@
 // Kept at 4 MB to stay safely under Vercel Serverless Functions' 4.5 MB request body limit
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB
+// Keeps LLM prompt tokens compact so 10-question quiz generation stays in the 3-8s target
+export const MAX_STUDY_TEXT_CHARS = 8000;
+
+function trimToTokenBudget(text: string): string {
+  const normalized = text
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  if (normalized.length <= MAX_STUDY_TEXT_CHARS) {
+    return normalized;
+  }
+
+  const sliced = normalized.slice(0, MAX_STUDY_TEXT_CHARS);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return (lastSpace > MAX_STUDY_TEXT_CHARS - 200 ? sliced.slice(0, lastSpace) : sliced).trim();
+}
 
 export interface UploadedNoteFile {
   name: string;
@@ -41,7 +59,7 @@ export async function extractStudyText(input: {
     }
   }
 
-  const combined = parts.join("\n\n").trim();
+  const combined = trimToTokenBudget(parts.join("\n\n"));
   if (!combined) {
     throw new Error("Please provide study notes or upload a non-empty .txt/.pdf file.");
   }

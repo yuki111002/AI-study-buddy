@@ -59,6 +59,7 @@ export async function GET(request: Request) {
       title: d.title,
       questionCount: d._count.questions,
       attemptCount: d._count.sessions,
+      hasSourceText: Boolean(d.sourceText && d.sourceText.trim().length > 0),
       createdAt: d.createdAt,
     })),
     recentSessions: recentSessions.map((s) => ({

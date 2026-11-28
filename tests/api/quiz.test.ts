@@ -6,7 +6,13 @@ const { mockGenerateQuizQuestions, mockGenerateBuddyReaction, store, prismaMock 
     const store = {
       decks: new Map<
         string,
-        { id: string; userId: string; title: string; sourceSnippet: string }
+        {
+          id: string;
+          userId: string;
+          title: string;
+          sourceSnippet: string;
+          sourceText: string | null;
+        }
       >(),
       questions: [] as Array<{
         id: string;
@@ -59,6 +65,7 @@ const { mockGenerateQuizQuestions, mockGenerateBuddyReaction, store, prismaMock 
               userId: string;
               title: string;
               sourceSnippet: string;
+              sourceText?: string | null;
               questions: {
                 create: Array<{
                   orderIndex: number;
@@ -76,6 +83,7 @@ const { mockGenerateQuizQuestions, mockGenerateBuddyReaction, store, prismaMock 
               userId: data.userId,
               title: data.title,
               sourceSnippet: data.sourceSnippet,
+              sourceText: data.sourceText ?? null,
             });
             for (const q of data.questions.create) {
               store.questions.push({
@@ -307,6 +315,9 @@ describe("quiz lifecycle API routes", () => {
     expect(created.questionCount).toBe(10);
     expect(created.sessionId).toBe("sess_1");
     expect(store.questions).toHaveLength(10);
+    expect(store.decks.get("deck_1")?.sourceText).toBe(
+      "Cells contain mitochondria and ribosomes."
+    );
   });
 
   it("fetches current question without leaking correctIndex or explanation, and blocks cross-user access", async () => {
@@ -376,6 +387,14 @@ describe("quiz lifecycle API routes", () => {
     expect(wrongData.peakFrustration).toBe(20);
     expect(wrongData.moodState).toBe("annoyed");
     expect(wrongData.buddyLine).toBe("Come on, you know this!");
+    expect(wrongData.nextQuestion).toEqual({
+      id: store.questions[1].id,
+      orderIndex: 1,
+      prompt: "Question 2",
+      options: ["Alpha", "Beta", "Gamma", "Delta"],
+    });
+    expect(wrongData.nextQuestion.correctIndex).toBeUndefined();
+    expect(wrongData.nextQuestion.explanation).toBeUndefined();
 
     // Duplicate answer on Q1 -> 409 Conflict
     const dupRes = await answerPost(
@@ -420,6 +439,11 @@ describe("quiz lifecycle API routes", () => {
       const body = await res.json();
       if (i === 9) {
         expect(body.isCompleted).toBe(true);
+        expect(body.nextQuestion).toBeNull();
+      } else {
+        expect(body.nextQuestion.id).toBe(store.questions[i + 1].id);
+        expect(body.nextQuestion.correctIndex).toBeUndefined();
+        expect(body.nextQuestion.explanation).toBeUndefined();
       }
     }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -9,7 +10,8 @@ import {
   Flame,
   Layers,
   Loader2,
-  PlusCircle,
+  RotateCcw,
+  Sparkles,
   Trophy,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
@@ -26,6 +28,7 @@ interface DashboardData {
     title: string;
     questionCount: number;
     attemptCount: number;
+    hasSourceText: boolean;
     createdAt: string;
   }>;
   recentSessions: Array<{
@@ -45,9 +48,48 @@ interface DashboardData {
 }
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<{
+    deckId: string;
+    type: "retake" | "regenerate";
+  } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function handleDeckAction(
+    deckId: string,
+    type: "retake" | "regenerate"
+  ) {
+    if (busyAction) return;
+    setBusyAction({ deckId, type });
+    setActionError(null);
+    try {
+      const res = await fetch(
+        `/api/decks/${encodeURIComponent(deckId)}/${type}`,
+        { method: "POST" }
+      );
+      const body = (await res.json().catch(() => ({}))) as {
+        sessionId?: string;
+        error?: string;
+      };
+      if (!res.ok || !body.sessionId) {
+        throw new Error(
+          body.error ??
+            (type === "retake"
+              ? "Could not start retake session."
+              : "Could not generate new questions.")
+        );
+      }
+      router.push(`/quiz/${body.sessionId}`);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Action failed. Please try again."
+      );
+      setBusyAction(null);
+    }
+  }
 
   async function loadDashboard() {
     setLoading(true);
@@ -72,25 +114,16 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <AppNav userName={data?.user.name} />
+      <AppNav userName={data?.user.name} userEmail={data?.user.email} />
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">
-              {data ? `Hey ${data.user.name}, ready to study?` : "Your Study Dashboard"}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Track your 10-question quizzes, saved decks, and how hard you pushed Pip.
-            </p>
-          </div>
-          <Link
-            href="/create"
-            className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 py-3 text-sm font-bold text-on-primary shadow-md transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <PlusCircle className="h-5 w-5" aria-hidden="true" />
-            Create New 10-Question Quiz
-          </Link>
+      <main className="mx-auto w-full max-w-[1600px] space-y-8 px-6 py-10 sm:px-8 lg:px-12">
+        <div className="mb-8 space-y-1.5">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            {data ? `Hey ${data.user.name}, ready to study?` : "Your Study Dashboard"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Track your 10-question quizzes, saved decks, and how hard you pushed Pip.
+          </p>
         </div>
 
         {loading && (
@@ -121,57 +154,83 @@ export default function DashboardPage() {
             {/* Stats Row */}
             <section
               aria-label="Study statistics"
-              className="mt-8 grid gap-4 sm:grid-cols-3"
+              className="grid gap-6 sm:grid-cols-3"
             >
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <div className="flex items-center justify-between">
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Quizzes Completed
                   </span>
                   <Trophy className="h-5 w-5 text-primary" aria-hidden="true" />
                 </div>
-                <p className="mt-2 text-3xl font-bold text-foreground">
+                <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.quizzesCompleted}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <div className="flex items-center justify-between">
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Average Score
                   </span>
                   <Award className="h-5 w-5 text-emerald-600" aria-hidden="true" />
                 </div>
-                <p className="mt-2 text-3xl font-bold text-foreground">
+                <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.averageScore}%
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <div className="flex items-center justify-between">
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Peak Frustration Survived
                   </span>
                   <Flame className="h-5 w-5 text-rose-600" aria-hidden="true" />
                 </div>
-                <p className="mt-2 text-3xl font-bold text-foreground">
+                <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.peakFrustrationSurvived}%
                 </p>
               </div>
             </section>
 
             {/* Saved Decks & Recent Attempts */}
-            <div className="mt-8 grid gap-6 lg:grid-cols-2">
-              <section className="rounded-3xl border border-border bg-card p-6 shadow-sm">
-                <div className="mb-4 flex items-center justify-between">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
+                <div className="mb-5 flex items-center justify-between gap-4">
                   <h2 className="inline-flex items-center gap-2 text-lg font-bold text-foreground">
                     <Layers className="h-5 w-5 text-primary" aria-hidden="true" />
                     Saved Study Decks
                   </h2>
-                  <span className="text-xs font-bold text-muted-foreground">
-                    {data.decks.length} total
-                  </span>
+                  <Link
+                    href="/decks"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    See more
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
                 </div>
+
+                {actionError && (
+                  <div
+                    role="alert"
+                    className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-semibold text-destructive"
+                  >
+                    {actionError}
+                  </div>
+                )}
+
+                {busyAction?.type === "regenerate" && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="mb-3 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs font-semibold text-primary"
+                  >
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
+                    <span>
+                      Generating 10 fresh questions from your saved notes (usually 30–60s)...
+                    </span>
+                  </div>
+                )}
 
                 {data.decks.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-border bg-muted/60 p-6 text-center">
@@ -191,41 +250,95 @@ export default function DashboardPage() {
                   </div>
                 ) : (
                   <ul className="space-y-3">
-                    {data.decks.map((deck) => (
-                      <li
-                        key={deck.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background p-4"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-bold text-foreground">
-                            {deck.title}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {deck.questionCount} questions · {deck.attemptCount}{" "}
-                            {deck.attemptCount === 1 ? "attempt" : "attempts"}
-                          </p>
-                        </div>
-                        <Link
-                          href={`/create?topic=${encodeURIComponent(deck.title)}`}
-                          className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-primary transition hover:bg-muted"
+                    {data.decks.slice(0, 3).map((deck) => {
+                      const isRetaking =
+                        busyAction?.deckId === deck.id &&
+                        busyAction.type === "retake";
+                      const isRegenerating =
+                        busyAction?.deckId === deck.id &&
+                        busyAction.type === "regenerate";
+                      return (
+                        <li
+                          key={deck.id}
+                          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-background p-4 sm:p-5"
                         >
-                          New Quiz
-                        </Link>
-                      </li>
-                    ))}
+                          <div className="min-w-0 flex-1 basis-56">
+                            <p className="leading-snug font-bold text-foreground break-words">
+                              {deck.title}
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                              <span>{deck.questionCount} questions</span>
+                              <span>
+                                {deck.attemptCount}{" "}
+                                {deck.attemptCount === 1 ? "attempt" : "attempts"}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                            <button
+                              type="button"
+                              disabled={Boolean(busyAction)}
+                              onClick={() =>
+                                void handleDeckAction(deck.id, "retake")
+                              }
+                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                            >
+                              {isRetaking ? (
+                                <Loader2
+                                  className="h-3.5 w-3.5 animate-spin"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <RotateCcw
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {isRetaking ? "Starting..." : "Retake"}
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={Boolean(busyAction)}
+                              onClick={() =>
+                                void handleDeckAction(deck.id, "regenerate")
+                              }
+                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-bold text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                            >
+                              {isRegenerating ? (
+                                <Loader2
+                                  className="h-3.5 w-3.5 animate-spin text-primary"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Sparkles
+                                  className="h-3.5 w-3.5 text-primary"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {isRegenerating ? "Generating..." : "New Questions"}
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </section>
 
-              <section className="rounded-3xl border border-border bg-card p-6 shadow-sm">
-                <div className="mb-4 flex items-center justify-between">
+              <section className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
+                <div className="mb-5 flex items-center justify-between gap-4">
                   <h2 className="inline-flex items-center gap-2 text-lg font-bold text-foreground">
                     <BookOpen className="h-5 w-5 text-primary" aria-hidden="true" />
                     Recent Quiz Attempts
                   </h2>
-                  <span className="text-xs font-bold text-muted-foreground">
-                    Latest {data.recentSessions.length}
-                  </span>
+                  <Link
+                    href="/attempts"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    See more
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
                 </div>
 
                 {data.recentSessions.length === 0 ? (
@@ -238,8 +351,8 @@ export default function DashboardPage() {
                     </p>
                   </div>
                 ) : (
-                  <ul className="space-y-3">
-                    {data.recentSessions.map((session) => {
+                  <ul className="space-y-3.5">
+                    {data.recentSessions.slice(0, 3).map((session) => {
                       const isDone = session.status === "completed";
                       const href = isDone
                         ? `/results/${session.id}`
@@ -248,20 +361,32 @@ export default function DashboardPage() {
                         <li key={session.id}>
                           <Link
                             href={href}
-                            className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background p-4 transition hover:border-primary/40 hover:bg-muted/50"
+                            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-background p-4 sm:p-5 transition hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
-                            <div className="min-w-0">
-                              <p className="truncate font-bold text-foreground">
+                            <div className="min-w-0 flex-1 basis-52">
+                              <p className="leading-snug font-bold text-foreground break-words">
                                 {session.deckTitle}
                               </p>
-                              <p className="mt-0.5 text-xs text-muted-foreground">
-                                {isDone
-                                  ? `Score: ${session.score}/10 · Peak frustration: ${session.peakFrustration}%`
-                                  : `In progress · Question ${Math.min(session.currentIndex + 1, 10)} of 10`}
-                              </p>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                                {isDone ? (
+                                  <>
+                                    <span className="tabular-nums">
+                                      Score: {session.score}/10
+                                    </span>
+                                    <span className="tabular-nums">
+                                      Peak frustration: {session.peakFrustration}%
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span>
+                                    In progress · Question{" "}
+                                    {Math.min(session.currentIndex + 1, 10)} of 10
+                                  </span>
+                                )}
+                              </div>
                             </div>
                             <span
-                              className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
+                              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
                                 isDone
                                   ? "bg-emerald-100 text-emerald-800"
                                   : "bg-violet-100 text-violet-800"

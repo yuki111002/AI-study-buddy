@@ -25,6 +25,7 @@ describe("server-side AI service", () => {
   beforeEach(() => {
     process.env = { ...originalEnv };
     delete process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_MODEL;
     delete process.env.GROQ_API_KEY;
   });
 
@@ -76,9 +77,123 @@ describe("server-side AI service", () => {
 
     expect(questions).toHaveLength(10);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][0])).toContain(
-      "generativelanguage.googleapis.com"
+    const calledUrl = String(fetchMock.mock.calls[0][0]);
+    expect(calledUrl).toContain("generativelanguage.googleapis.com");
+    expect(calledUrl).toContain("models/gemini-3-flash-preview:generateContent");
+  });
+
+  it("caps sourceText sent to AI at 8,000 characters for fast generation", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: JSON.stringify(makeValidTenQuestions()) }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
     );
+
+    const longSource = "A".repeat(12000);
+    await generateQuizQuestions({ topic: "Biology", sourceText: longSource });
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? "{}"));
+    const sentPrompt = String(body.contents?.[0]?.parts?.[0]?.text ?? "");
+    expect(sentPrompt.length).toBeLessThan(8200);
+  });
+
+  it("falls back to secondary Gemini model when default model returns 503 or 404", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: { code: 503, message: "High demand, try again later." },
+          }),
+          { status: 503, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: JSON.stringify(makeValidTenQuestions()) }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    const questions = await generateQuizQuestions({
+      topic: "Cell Biology",
+      sourceText: "Mitochondria make ATP.",
+    });
+
+    expect(questions).toHaveLength(10);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("gemini-3-flash-preview");
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain("gemini-3-flash-preview");
+  });
+
+  it("surfaces upstream Gemini error message when request fails", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    process.env.GEMINI_MODEL = "gemini-2.5-flash";
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 404,
+            message: "This model models/gemini-2.5-flash is no longer available to new users.",
+          },
+        }),
+        { status: 404, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    await expect(
+      generateQuizQuestions({
+        topic: "El Filibusterismo",
+        sourceText: "Simoun returns to Manila disguised as a jeweler.",
+      })
+    ).rejects.toThrow(/404.*no longer available to new users/i);
+  });
+
+  it("skips thought parts and extracts the JSON text part from Gemini responses", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { text: "Let me plan 10 questions carefully...", thought: true },
+                  { text: JSON.stringify({ questions: makeValidTenQuestions() }) },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const questions = await generateQuizQuestions({
+      topic: "Cell Biology",
+      sourceText: "Mitochondria make ATP.",
+    });
+
+    expect(questions).toHaveLength(10);
   });
 
   it("falls back to Groq when GEMINI_API_KEY is unset and GROQ_API_KEY is set", async () => {
@@ -148,20 +263,34 @@ describe("server-side AI service", () => {
       moodState: "frustrated",
       frustrationScore: 60,
       baseExplanation: "Mitochondria synthesize ATP.",
+      attemptIndex: 3,
+      recentBuddyLines: ["Come on, you already knew that one!"],
     });
 
     expect(reaction.buddyLine).toContain("ATP");
     expect(reaction.explanation).toContain("Mitochondria");
-    const requestBody = String(fetchMock.mock.calls[0][1]?.body ?? "");
+    const requestInit = fetchMock.mock.calls[0][1];
+    const requestBody = String(requestInit?.body ?? "");
+    const parsedBody = JSON.parse(requestBody);
+    const systemText = String(parsedBody.systemInstruction?.parts?.[0]?.text ?? "");
     expect(requestBody).toContain("frustrated");
     expect(requestBody).toContain("60");
+    expect(requestBody).toContain("Golgi apparatus");
+    expect(requestBody).toContain("Mitochondria");
+    expect(requestBody).toContain("Come on, you already knew that one!");
+    expect(systemText).toMatch(/2.*3.*sentences/i);
+    expect(systemText).toMatch(/never repeat|vary/i);
+    expect(parsedBody.generationConfig?.maxOutputTokens).toBeLessThanOrEqual(240);
+    expect(requestInit?.signal).toBeDefined();
   });
 
-  it("falls back cleanly to mood-appropriate line when AI reaction fails", async () => {
+  it("falls back cleanly to varied meltdown explanation with correct answer when AI reaction fails", async () => {
     process.env.GEMINI_API_KEY = "test-gemini-key";
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("timeout"));
+    vi.spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockRejectedValueOnce(new Error("timeout"));
 
-    const reaction = await generateBuddyReaction({
+    const r1 = await generateBuddyReaction({
       questionText: "What is 2+2?",
       selectedOption: "5",
       correctOption: "4",
@@ -169,9 +298,26 @@ describe("server-side AI service", () => {
       moodState: "meltdown",
       frustrationScore: 80,
       baseExplanation: "2 plus 2 equals 4.",
+      attemptIndex: 4,
     });
 
-    expect(reaction.buddyLine.length).toBeGreaterThan(5);
-    expect(reaction.explanation).toBe("2 plus 2 equals 4.");
+    const r2 = await generateBuddyReaction({
+      questionText: "What is 3+3?",
+      selectedOption: "7",
+      correctOption: "6",
+      isCorrect: false,
+      moodState: "meltdown",
+      frustrationScore: 100,
+      baseExplanation: "3 plus 3 equals 6.",
+      attemptIndex: 5,
+    });
+
+    expect(r1.buddyLine).toContain("5");
+    expect(r1.buddyLine).toContain("4");
+    expect(r1.buddyLine).toContain("2 plus 2 equals 4.");
+    expect(r2.buddyLine).toContain("7");
+    expect(r2.buddyLine).toContain("6");
+    expect(r1.buddyLine).not.toBe(r2.buddyLine);
+    expect(r1.explanation).toBe("2 plus 2 equals 4.");
   });
 });

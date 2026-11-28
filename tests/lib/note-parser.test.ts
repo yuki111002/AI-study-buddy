@@ -6,7 +6,11 @@ vi.mock("unpdf", () => ({
   })),
 }));
 
-import { MAX_UPLOAD_BYTES, extractStudyText } from "@/lib/note-parser";
+import {
+  MAX_STUDY_TEXT_CHARS,
+  MAX_UPLOAD_BYTES,
+  extractStudyText,
+} from "@/lib/note-parser";
 
 describe("in-memory note parser", () => {
   it("returns trimmed study notes when no file is provided", async () => {
@@ -58,5 +62,14 @@ describe("in-memory note parser", () => {
     await expect(extractStudyText({ notes: "   " })).rejects.toThrow(
       /provide study notes/i
     );
+  });
+
+  it("cleanly trims extracted study text to the 8,000-character token budget", async () => {
+    expect(MAX_STUDY_TEXT_CHARS).toBe(8000);
+    const longNotes = ("Mitochondria generate ATP for cellular energy. ".repeat(300));
+    const text = await extractStudyText({ notes: longNotes });
+    expect(text.length).toBeLessThanOrEqual(8000);
+    expect(text.length).toBeGreaterThan(7900);
+    expect(text.endsWith(" ")).toBe(false);
   });
 });

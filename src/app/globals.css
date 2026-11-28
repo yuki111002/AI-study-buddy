@@ -1,20 +1,76 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="violet"] {
+  color-scheme: light;
   --color-primary: #7c3aed;
   --color-on-primary: #ffffff;
-  --color-secondary: #8b5cf6;
+  --color-secondary: #6d28d9;
   --color-accent: #059669;
   --color-background: #faf5ff;
   --color-foreground: #0f172a;
   --color-card: #ffffff;
   --color-card-foreground: #0f172a;
-  --color-muted: #f7f3fd;
+  --color-muted: #f5f0ff;
   --color-muted-foreground: #475569;
-  --color-border: #efe7fc;
+  --color-border: #e9ddfc;
   --color-destructive: #dc2626;
   --color-on-destructive: #ffffff;
   --color-ring: #7c3aed;
+}
+
+[data-theme="ocean"] {
+  color-scheme: light;
+  --color-primary: #1d4ed8;
+  --color-on-primary: #ffffff;
+  --color-secondary: #1e40af;
+  --color-accent: #0284c7;
+  --color-background: #f4f8ff;
+  --color-foreground: #0f172a;
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-muted: #eaf2ff;
+  --color-muted-foreground: #475569;
+  --color-border: #dbe7fc;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-ring: #1d4ed8;
+}
+
+[data-theme="emerald"] {
+  color-scheme: light;
+  --color-primary: #047857;
+  --color-on-primary: #ffffff;
+  --color-secondary: #065f46;
+  --color-accent: #0d9488;
+  --color-background: #f2fbf7;
+  --color-foreground: #0f172a;
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-muted: #e6f6ef;
+  --color-muted-foreground: #475569;
+  --color-border: #ccebd9;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-ring: #047857;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #a78bfa;
+  --color-on-primary: #0b1120;
+  --color-secondary: #c4b5fd;
+  --color-accent: #34d399;
+  --color-background: #0b1120;
+  --color-foreground: #f1f5f9;
+  --color-card: #111827;
+  --color-card-foreground: #f1f5f9;
+  --color-muted: #1e293b;
+  --color-muted-foreground: #94a3b8;
+  --color-border: #263348;
+  --color-destructive: #f87171;
+  --color-on-destructive: #0b1120;
+  --color-ring: #a78bfa;
 }
 
 @theme inline {
@@ -32,8 +88,10 @@
   --color-destructive: var(--color-destructive);
   --color-on-destructive: var(--color-on-destructive);
   --color-ring: var(--color-ring);
-  --font-heading: "Fredoka", "Nunito", ui-rounded, system-ui, sans-serif;
-  --font-body: "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-heading);
+  --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-body);
 }
 
 body {
@@ -47,6 +105,7 @@ h2,
 h3,
 h4 {
   font-family: var(--font-heading);
+  letter-spacing: -0.025em;
 }
 
 @keyframes buddy-float {

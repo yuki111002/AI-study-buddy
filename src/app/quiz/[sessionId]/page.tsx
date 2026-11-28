@@ -15,6 +15,13 @@ import { FrustrationMeter } from "@/components/FrustrationMeter";
 import { useBuddyVoice } from "@/hooks/useBuddyVoice";
 import type { BuddyVisualMood, MoodState } from "@/lib/frustration";
 
+interface SanitizedQuestion {
+  id: string;
+  orderIndex: number;
+  prompt: string;
+  options: string[];
+}
+
 interface QuizStateResponse {
   session: {
     id: string;
@@ -29,12 +36,7 @@ interface QuizStateResponse {
   };
   deckTitle: string;
   totalQuestions: number;
-  currentQuestion: {
-    id: string;
-    orderIndex: number;
-    prompt: string;
-    options: string[];
-  } | null;
+  currentQuestion: SanitizedQuestion | null;
 }
 
 interface AnswerFeedback {
@@ -51,6 +53,7 @@ interface AnswerFeedback {
   wrongCount: number;
   currentIndex: number;
   isCompleted: boolean;
+  nextQuestion: SanitizedQuestion | null;
 }
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
@@ -64,6 +67,7 @@ export default function QuizPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const submitLockRef = useRef(false);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [visualMood, setVisualMood] = useState<BuddyVisualMood>("chill");
@@ -109,6 +113,7 @@ export default function QuizPage() {
     }
 
     submitLockRef.current = true;
+    setPendingIndex(optionIndex);
     setSubmitting(true);
     setError(null);
     try {
@@ -144,11 +149,20 @@ export default function QuizPage() {
         wrongCount: data.wrongCount ?? quiz.session.wrongCount,
         currentIndex: data.currentIndex ?? quiz.session.currentIndex + 1,
         isCompleted: Boolean(data.isCompleted),
+        nextQuestion: data.nextQuestion ?? null,
       };
 
+      const spokenLine = fullFeedback.buddyLine || fullFeedback.explanation;
+      const bubbleDialogue =
+        fullFeedback.isCorrect &&
+        fullFeedback.buddyLine &&
+        fullFeedback.explanation &&
+        !fullFeedback.buddyLine.includes(fullFeedback.explanation)
+          ? `${fullFeedback.buddyLine} ${fullFeedback.explanation}`
+          : spokenLine;
       setFeedback(fullFeedback);
       setVisualMood(fullFeedback.visualMood);
-      setDialogue(fullFeedback.buddyLine);
+      setDialogue(bubbleDialogue);
       setQuiz((prev) =>
         prev
           ? {
@@ -167,7 +181,7 @@ export default function QuizPage() {
       );
 
       void speak(
-        fullFeedback.buddyLine,
+        spokenLine,
         fullFeedback.frustrationScore,
         fullFeedback.visualMood
       );
@@ -175,19 +189,42 @@ export default function QuizPage() {
       setError(err instanceof Error ? err.message : "Could not grade answer.");
     } finally {
       submitLockRef.current = false;
+      setPendingIndex(null);
       setSubmitting(false);
     }
   }
 
   async function handleNext() {
-    if (loading) return;
+    if (loading || !feedback) return;
     stop();
-    if (feedback?.isCompleted) {
+    setDialogue("");
+    setVisualMood(feedback.moodState);
+    if (feedback.isCompleted) {
       router.push(`/results/${sessionId}`);
+      return;
+    }
+    if (feedback.nextQuestion) {
+      const nextQ = feedback.nextQuestion;
+      const nextIdx = feedback.currentIndex;
+      setQuiz((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentQuestion: nextQ,
+              session: {
+                ...prev.session,
+                currentIndex: nextIdx,
+              },
+            }
+          : prev
+      );
+      setFeedback(null);
+      setPendingIndex(null);
       return;
     }
     await loadSession();
     setFeedback(null);
+    setPendingIndex(null);
   }
 
   const frustrationScore = quiz?.session.frustrationScore ?? 0;
@@ -198,10 +235,11 @@ export default function QuizPage() {
   const totalQuestions = quiz?.totalQuestions ?? 10;
 
   return (
-    <div className="min-h-screen bg-background pb-56">
+    <div className="min-h-screen bg-background pb-56 lg:pb-12">
       <AppNav />
 
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
+      <main className="mx-auto w-full max-w-[1600px] px-6 py-8 sm:px-8 sm:py-10 lg:px-12">
+        <div className="mx-auto w-full max-w-4xl lg:mx-0 lg:max-w-[calc(100%-26rem)]">
         {loading && !quiz && (
           <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
@@ -268,110 +306,157 @@ export default function QuizPage() {
 
               <div className="mt-6 space-y-3">
                 {quiz.currentQuestion.options.map((option, idx) => {
+                  const isPendingPick = !feedback && pendingIndex === idx;
                   const isPicked = feedback?.selectedIndex === idx;
                   const isRightAnswer = feedback?.correctIndex === idx;
 
+                  let optionState:
+                    | "idle"
+                    | "checking"
+                    | "correct"
+                    | "wrong"
+                    | "correct-answer"
+                    | "muted" = "idle";
                   let buttonClasses =
                     "border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted";
-                  if (feedback) {
-                    if (isRightAnswer) {
+                  let badgeClasses = "bg-card text-primary";
+
+                  if (isPendingPick) {
+                    optionState = "checking";
+                    buttonClasses =
+                      "border-primary bg-primary/10 text-foreground ring-2 ring-primary/25";
+                    badgeClasses = "bg-primary text-on-primary";
+                  } else if (feedback) {
+                    if (isPicked && isRightAnswer) {
+                      optionState = "correct";
+                      buttonClasses =
+                        "border-emerald-600 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-500/20";
+                      badgeClasses = "bg-emerald-600 text-white";
+                    } else if (isPicked && !feedback.isCorrect) {
+                      optionState = "wrong";
+                      buttonClasses =
+                        "border-destructive bg-red-50 text-red-950 ring-2 ring-destructive/20";
+                      badgeClasses = "bg-destructive text-on-destructive";
+                    } else if (isRightAnswer) {
+                      optionState = "correct-answer";
                       buttonClasses =
                         "border-emerald-500 bg-emerald-50 text-emerald-950";
-                    } else if (isPicked && !feedback.isCorrect) {
-                      buttonClasses =
-                        "border-destructive bg-red-50 text-red-950";
+                      badgeClasses = "bg-emerald-600 text-white";
                     } else {
+                      optionState = "muted";
                       buttonClasses =
-                        "border-border bg-background/60 text-muted-foreground opacity-75";
+                        "border-border bg-background/60 text-muted-foreground opacity-70";
                     }
+                  } else if (submitting) {
+                    optionState = "muted";
+                    buttonClasses =
+                      "border-border bg-background/60 text-muted-foreground opacity-70";
                   }
 
                   return (
                     <button
                       key={idx}
                       type="button"
+                      data-state={optionState}
+                      aria-pressed={isPendingPick || isPicked}
                       disabled={Boolean(feedback) || submitting || loading}
                       onClick={() => void handleSelectOption(idx)}
-                      className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left text-base font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      className={`flex min-h-14 w-full touch-manipulation items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left text-base font-semibold transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                         !feedback && !submitting && !loading
-                          ? "cursor-pointer"
+                          ? "cursor-pointer active:scale-[0.99]"
                           : "cursor-default"
                       } ${buttonClasses}`}
                     >
                       <span className="flex items-center gap-3">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-sm font-bold text-primary shadow-xs">
+                        <span
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold shadow-xs transition-colors ${badgeClasses}`}
+                        >
                           {OPTION_LETTERS[idx]}
                         </span>
                         <span>{option}</span>
                       </span>
 
-                      {feedback && isRightAnswer && (
-                        <CheckCircle2
-                          className="h-5 w-5 shrink-0 text-emerald-600"
-                          aria-label="Correct answer"
-                        />
-                      )}
-                      {feedback && isPicked && !feedback.isCorrect && (
-                        <XCircle
-                          className="h-5 w-5 shrink-0 text-destructive"
-                          aria-label="Wrong answer"
-                        />
-                      )}
+                      <span className="flex shrink-0 items-center gap-2">
+                        {isPendingPick && (
+                          <Loader2
+                            className="h-4 w-4 animate-spin text-primary"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {feedback && isPicked && isRightAnswer && (
+                          <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                            Your answer
+                          </span>
+                        )}
+                        {feedback && isPicked && !feedback.isCorrect && (
+                          <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-bold text-red-800">
+                            Your answer
+                          </span>
+                        )}
+                        {feedback && !isPicked && isRightAnswer && (
+                          <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                            Correct
+                          </span>
+                        )}
+                        {feedback && isRightAnswer && (
+                          <CheckCircle2
+                            className="h-5 w-5 shrink-0 text-emerald-600"
+                            aria-label="Correct answer"
+                          />
+                        )}
+                        {feedback && isPicked && !feedback.isCorrect && (
+                          <XCircle
+                            className="h-5 w-5 shrink-0 text-destructive"
+                            aria-label="Wrong answer"
+                          />
+                        )}
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
-              {submitting && (
-                <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-primary">
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Pip is checking your answer...
-                </div>
-              )}
+              <div aria-live="polite">
+                {submitting && (
+                  <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-primary">
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Pip is checking your answer...
+                  </div>
+                )}
 
-              {feedback && (
-                <div
-                  className={`mt-6 rounded-2xl border p-4 sm:p-5 ${
-                    feedback.isCorrect
-                      ? "border-emerald-200 bg-emerald-50/70"
-                      : "border-rose-200 bg-rose-50/70"
-                  }`}
-                >
-                  <p
-                    className={`text-sm font-bold ${
-                      feedback.isCorrect ? "text-emerald-800" : "text-rose-800"
+                {feedback && (
+                  <div
+                    className={`mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 sm:px-5 ${
+                      feedback.isCorrect
+                        ? "border-emerald-200 bg-emerald-50/70"
+                        : "border-rose-200 bg-rose-50/70"
                     }`}
                   >
-                    {feedback.isCorrect
-                      ? "Correct! Frustration -10"
-                      : "Not quite! Frustration +20"}
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-foreground">
-                    {feedback.explanation}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void handleNext()}
-                    className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
-                  >
-                    {loading ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Loading next question...
-                      </>
-                    ) : (
-                      <>
-                        {feedback.isCompleted ? "See Final Results" : "Next Question"}
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
+                    <p
+                      className={`text-sm font-bold ${
+                        feedback.isCorrect ? "text-emerald-800" : "text-rose-800"
+                      }`}
+                    >
+                      {feedback.isCorrect
+                        ? "Correct! Frustration -10"
+                        : "Not quite! Frustration +20"}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void handleNext()}
+                      className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
+                    >
+                      {feedback.isCompleted ? "See Final Results" : "Next Question"}
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
             </section>
           </div>
         )}
+        </div>
       </main>
 
       {/* Fixed Bottom-Right Corner Mascot */}

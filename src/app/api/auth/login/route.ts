@@ -34,7 +34,24 @@ export async function POST(request: Request) {
     where: { email: normalizedEmail },
   });
 
-  if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+  if (!user) {
+    return NextResponse.json(
+      { error: "Invalid email or password." },
+      { status: 401 }
+    );
+  }
+
+  if (user.passwordHash === null) {
+    return NextResponse.json(
+      {
+        error:
+          "This account uses Google sign-in. Please continue with Google.",
+      },
+      { status: 400 }
+    );
+  }
+
+  if (!(await verifyPassword(parsed.data.password, user.passwordHash))) {
     return NextResponse.json(
       { error: "Invalid email or password." },
       { status: 401 }

@@ -102,6 +102,8 @@ export async function POST(
     moodState,
     frustrationScore,
     baseExplanation: currentQuestion.explanation,
+    attemptIndex: session.currentIndex,
+    recentBuddyLines: session.attempts.slice(-3).map((a) => a.buddyLine),
   });
 
   const closing = isCompleted
@@ -166,6 +168,10 @@ export async function POST(
     throw err;
   }
 
+  const upcoming = isCompleted
+    ? null
+    : session.deck.questions[nextIndex] ?? null;
+
   return NextResponse.json({
     isCorrect,
     correctIndex: currentQuestion.correctIndex,
@@ -179,5 +185,13 @@ export async function POST(
     wrongCount,
     currentIndex: nextIndex,
     isCompleted,
+    nextQuestion: upcoming
+      ? {
+          id: upcoming.id,
+          orderIndex: upcoming.orderIndex,
+          prompt: upcoming.prompt,
+          options: upcoming.options,
+        }
+      : null,
   });
 }

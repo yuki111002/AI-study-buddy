@@ -8,6 +8,8 @@ describe("route protection middleware", () => {
     for (const path of [
       "/dashboard",
       "/create",
+      "/decks",
+      "/attempts",
       "/quiz/sess_123",
       "/results/sess_123",
     ]) {

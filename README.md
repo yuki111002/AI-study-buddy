@@ -27,8 +27,13 @@ A full-stack, Vercel-ready **Next.js (App Router, TypeScript, Tailwind CSS)** st
    - `JWT_SECRET` — Any random 32+ character string
    - `GEMINI_API_KEY` — Free API key from [Google AI Studio](https://aistudio.google.com/apikey) *(or set `GROQ_API_KEY` as fallback)*
    - `ELEVENLABS_API_KEY` *(optional)* — Leave blank to use the browser Web Speech API automatically
+   - `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` *(optional)* — Server-only Google OAuth 2.0 Web Client credentials for **Continue with Google** on `/auth`
 
    *(If using Neon CLI, run `neon deploy` to pull `DATABASE_URL` and `DATABASE_URL_UNPOOLED` into `.env.local` automatically.)*
+
+   **Google OAuth Redirect URIs:** In Google Cloud Console (**APIs & Services → Credentials → OAuth 2.0 Client IDs**), add these **Authorized redirect URIs**:
+   - Local: `http://localhost:3000/api/auth/google/callback`
+   - Production: `https://<your-app>.vercel.app/api/auth/google/callback`
 
 3. **Push the Prisma schema to PostgreSQL:**
    ```bash
@@ -73,6 +78,8 @@ npx prisma db push
    | `GEMINI_API_KEY` | Yes* | Primary AI provider (*or provide `GROQ_API_KEY`) |
    | `GROQ_API_KEY` | Optional | Automatic fallback if `GEMINI_API_KEY` is unset |
    | `ELEVENLABS_API_KEY` | Optional | Enables server-streamed ElevenLabs voice; falls back to Web Speech API when unset |
+   | `GOOGLE_CLIENT_ID` | Optional | Google OAuth 2.0 Web Client ID (add `https://<your-app>.vercel.app/api/auth/google/callback` in Google Cloud Console) |
+   | `GOOGLE_CLIENT_SECRET` | Optional | Server-only Google OAuth 2.0 Web Client Secret (never prefix with `NEXT_PUBLIC_`) |
 4. Click **Deploy**. `package.json` runs `prisma generate` on `postinstall` and `prisma generate && next build` during build automatically.
 
 ---

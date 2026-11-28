@@ -6,7 +6,7 @@ import type { BuddyVisualMood } from "@/lib/frustration";
 export interface CornerBuddyProps {
   mood: BuddyVisualMood;
   isSpeaking: boolean;
-  dialogue: string;
+  dialogue?: string | null;
   frustrationScore: number;
   muted: boolean;
   onToggleMute: () => void;
@@ -230,6 +230,8 @@ export function CornerBuddy({
   variant = "fixed",
 }: CornerBuddyProps) {
   const meta = MOOD_META[mood];
+  const trimmedDialogue = dialogue?.trim() ?? "";
+  const hasDialogue = trimmedDialogue.length > 0;
   const animationClass = isSpeaking
     ? "animate-buddy-talk"
     : mood === "meltdown" || mood === "frustrated"
@@ -241,37 +243,47 @@ export function CornerBuddy({
       ? "fixed bottom-4 right-4 z-40 flex max-w-xs sm:max-w-sm flex-col items-end gap-2"
       : "flex flex-col items-center sm:items-end gap-3";
 
+  const headerControls = (
+    <div className="flex items-center justify-between gap-2">
+      <span
+        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${meta.badgeClass}`}
+      >
+        Pip · {meta.label} ({frustrationScore}%)
+      </span>
+      <button
+        type="button"
+        onClick={onToggleMute}
+        aria-label={muted ? "Unmute buddy voice" : "Mute buddy voice"}
+        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted text-foreground transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+      >
+        {muted ? (
+          <VolumeX className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
+        )}
+      </button>
+    </div>
+  );
+
   return (
     <aside aria-label="Study buddy mascot" className={wrapperClass}>
-      {/* Speech Bubble */}
-      <div
-        role="status"
-        aria-live="polite"
-        className="w-full rounded-2xl border-2 border-border bg-card p-3.5 shadow-lg"
-      >
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${meta.badgeClass}`}
-          >
-            Pip · {meta.label} ({frustrationScore}%)
-          </span>
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? "Unmute buddy voice" : "Mute buddy voice"}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted text-foreground transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
-          >
-            {muted ? (
-              <VolumeX className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            ) : (
-              <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
-            )}
-          </button>
+      {/* Speech Bubble (hidden when dialogue is empty so Pip sits cleanly with mood pill + mute) */}
+      {hasDialogue ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full rounded-2xl border-2 border-border bg-card p-3.5 shadow-lg"
+        >
+          <div className="mb-1.5">{headerControls}</div>
+          <p className="max-h-44 overflow-y-auto text-sm leading-relaxed font-semibold text-foreground">
+            {trimmedDialogue}
+          </p>
         </div>
-        <p className="text-sm leading-snug font-semibold text-foreground">
-          {dialogue}
-        </p>
-      </div>
+      ) : (
+        <div className="rounded-2xl border border-border bg-card/95 px-2.5 py-1.5 shadow-md">
+          {headerControls}
+        </div>
+      )}
 
       {/* Animated Mascot Avatar */}
       <div

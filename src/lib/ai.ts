@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { QUIZ_QUESTION_COUNT, type MoodState } from "./frustration";
+import {
+  QUIZ_QUESTION_COUNT,
+  getFallbackBuddyReaction,
+  type MoodState,
+} from "./frustration";
+import { MAX_STUDY_TEXT_CHARS } from "./note-parser";
 
 const questionSchema = z.object({
   prompt: z.string().trim().min(5),
@@ -16,7 +21,7 @@ const questionSchema = z.object({
 const quizArraySchema = z.array(questionSchema).length(QUIZ_QUESTION_COUNT);
 
 const reactionSchema = z.object({
-  buddyLine: z.string().trim().min(3).max(280),
+  buddyLine: z.string().trim().min(3).max(500),
   explanation: z.string().trim().min(5).max(500),
 });
 
@@ -45,37 +50,94 @@ export function parseQuizQuestionsJson(raw: string): GeneratedQuestion[] {
   return quizArraySchema.parse(candidate);
 }
 
-async function callAiJson(systemPrompt: string, userPrompt: string): Promise<string> {
+const DEFAULT_GEMINI_MODELS = [
+  "gemini-3-flash-preview",
+  "gemini-3.5-flash",
+  "gemini-3.8-flash",
+] as const;
+
+// shortcut: 2400ms timeout falls back to varied mood-aware explanations if the LLM lags; raise if streaming is added
+const REACTION_TIMEOUT_MS = 2400;
+
+interface CallAiOptions {
+  temperature?: number;
+  maxOutputTokens?: number;
+  timeoutMs?: number;
+}
+
+async function extractUpstreamError(res: Response): Promise<string> {
+  try {
+    const data = (await res.json()) as { error?: { message?: string } };
+    const message = data?.error?.message?.trim();
+    return message ? `: ${message}` : "";
+  } catch {
+    return "";
+  }
+}
+
+async function callAiJson(
+  systemPrompt: string,
+  userPrompt: string,
+  options?: CallAiOptions
+): Promise<string> {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const groqKey = process.env.GROQ_API_KEY?.trim();
+  const temperature = options?.temperature ?? 0.4;
+  const maxOutputTokens = options?.maxOutputTokens;
+  const signal = options?.timeoutMs
+    ? AbortSignal.timeout(options.timeoutMs)
+    : undefined;
 
   if (geminiKey) {
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.4,
-        },
-      }),
-    });
+    const configuredModel = process.env.GEMINI_MODEL?.trim();
+    const models = configuredModel ? [configuredModel] : [...DEFAULT_GEMINI_MODELS];
+    let lastError = "Gemini API request failed.";
 
-    if (!res.ok) {
-      throw new Error(`Gemini API failed with status ${res.status}`);
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature,
+            ...(maxOutputTokens ? { maxOutputTokens } : {}),
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        const detail = await extractUpstreamError(res);
+        lastError = `Gemini API failed with status ${res.status}${detail}`;
+        const canRetryWithFallback =
+          i < models.length - 1 && (res.status === 404 || res.status === 503);
+        if (canRetryWithFallback) {
+          continue;
+        }
+        throw new Error(lastError);
+      }
+
+      const data = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+        }>;
+      };
+      const parts = data.candidates?.[0]?.content?.parts ?? [];
+      const text =
+        parts.find((p) => !p.thought && typeof p.text === "string")?.text ??
+        parts[0]?.text;
+      if (!text) {
+        throw new Error("Gemini API returned an empty response.");
+      }
+      return text;
     }
-    const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      throw new Error("Gemini API returned an empty response.");
-    }
-    return text;
+
+    throw new Error(lastError);
   }
 
   if (groqKey) {
@@ -86,9 +148,11 @@ async function callAiJson(systemPrompt: string, userPrompt: string): Promise<str
         "Content-Type": "application/json",
         Authorization: `Bearer ${groqKey}`,
       },
+      signal,
       body: JSON.stringify({
         model,
-        temperature: 0.4,
+        temperature,
+        ...(maxOutputTokens ? { max_tokens: maxOutputTokens } : {}),
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
@@ -119,37 +183,17 @@ export async function generateQuizQuestions(input: {
   topic: string;
   sourceText: string;
 }): Promise<GeneratedQuestion[]> {
-  const truncatedSource = input.sourceText.slice(0, 12000);
+  const truncatedSource = input.sourceText.slice(0, MAX_STUDY_TEXT_CHARS);
   const systemPrompt = [
-    "You are an expert study tutor generating a multiple-choice quiz.",
-    `Return ONLY valid JSON: an object {"questions": [...]} with EXACTLY ${QUIZ_QUESTION_COUNT} items.`,
-    "Each item must have:",
-    '- "prompt": string (clear question)',
-    '- "options": array of exactly 4 distinct answer strings',
-    '- "correctIndex": integer 0, 1, 2, or 3',
-    '- "explanation": string (1-2 concise sentences explaining why the correct answer is right)',
+    "You are a concise study tutor creating a multiple-choice quiz.",
+    `Return ONLY valid JSON: {"questions":[...]} with EXACTLY ${QUIZ_QUESTION_COUNT} items.`,
+    'Each item: {"prompt":string,"options":[4 distinct strings],"correctIndex":0|1|2|3,"explanation":string (1 concise sentence)}.',
   ].join("\n");
 
   const userPrompt = `Topic: ${input.topic}\n\nStudy Notes:\n${truncatedSource}`;
-  const raw = await callAiJson(systemPrompt, userPrompt);
+  const raw = await callAiJson(systemPrompt, userPrompt, { temperature: 0.4 });
   return parseQuizQuestionsJson(raw);
 }
-
-const FALLBACK_WRONG_LINES: Record<MoodState, string> = {
-  chill: "Ooh, close one! Shake it off — let's lock in the right answer.",
-  annoyed: "Wait a second... didn't we just go over this?! Read the explanation!",
-  stressed: "Okay my palms are sweating now — please tell me you remember the next one!",
-  frustrated: "Seriously?! You're pushing my blood pressure into orbit right now!",
-  meltdown: "I AM SPIRALING! Please read the notes before my study-spirit soul leaves my body!",
-};
-
-const FALLBACK_RIGHT_LINES: Record<MoodState, string> = {
-  chill: "Clean hit! Easy money, keep rolling.",
-  annoyed: "FINALLY! Okay, I forgive you a little bit.",
-  stressed: "Phew! Thank goodness — my heart rate is coming back down.",
-  frustrated: "YES! That's what I'm talking about! Keep that streak alive!",
-  meltdown: "OH THANK GOODNESS YOU GOT ONE RIGHT! Don't stop now!",
-};
 
 export async function generateBuddyReaction(input: {
   questionText: string;
@@ -159,37 +203,48 @@ export async function generateBuddyReaction(input: {
   moodState: MoodState;
   frustrationScore: number;
   baseExplanation: string;
+  attemptIndex?: number;
+  recentBuddyLines?: string[];
 }): Promise<BuddyReactionResult> {
-  const fallback: BuddyReactionResult = {
-    buddyLine: input.isCorrect
-      ? FALLBACK_RIGHT_LINES[input.moodState]
-      : FALLBACK_WRONG_LINES[input.moodState],
-    explanation: input.baseExplanation,
-  };
+  const fallback = getFallbackBuddyReaction({
+    isCorrect: input.isCorrect,
+    moodState: input.moodState,
+    selectedOption: input.selectedOption,
+    correctOption: input.correctOption,
+    baseExplanation: input.baseExplanation,
+    variantSeed: input.attemptIndex,
+  });
 
   if (!process.env.GEMINI_API_KEY?.trim() && !process.env.GROQ_API_KEY?.trim()) {
     return fallback;
   }
 
   const systemPrompt = [
-    "You are a witty, expressive study-buddy friend sitting in the corner of a student's quiz screen.",
-    "Return ONLY valid JSON: {\"buddyLine\": string, \"explanation\": string}.",
-    "buddyLine: 1 short punchy spoken sentence (max 22 words) matching the current moodState and frustrationScore (0-100). Playful friend banter, never cruel or abusive.",
-    "explanation: 1-2 clear sentences teaching why the correct option is right.",
+    "You are Pip, an expressive study-buddy friend reacting aloud to a student's quiz answer.",
+    'Return ONLY valid JSON: {"buddyLine":string,"explanation":string}.',
+    "Vary your phrasing every time and never repeat stock phrases or wording from avoidRepeating.",
+    "When isCorrect is false (especially in frustrated or meltdown moodState): buddyLine MUST be 2 to 3 natural spoken sentences staying in character as a frustrated study buddy that explicitly explain why selectedOption is wrong, state correctOption as the right answer, and explain why using referenceExplanation.",
+    "When isCorrect is true: buddyLine should be 1 to 2 lively spoken sentences matching moodState and frustrationScore (playful, never cruel).",
+    "explanation: 1 to 2 clear sentences explaining why correctOption is right.",
   ].join("\n");
 
   const userPrompt = JSON.stringify({
     question: input.questionText,
-    studentPicked: input.selectedOption,
-    correctAnswer: input.correctOption,
+    selectedOption: input.selectedOption,
+    correctOption: input.correctOption,
     isCorrect: input.isCorrect,
     moodState: input.moodState,
     frustrationScore: input.frustrationScore,
     referenceExplanation: input.baseExplanation,
+    avoidRepeating: (input.recentBuddyLines ?? []).slice(-3),
   });
 
   try {
-    const raw = await callAiJson(systemPrompt, userPrompt);
+    const raw = await callAiJson(systemPrompt, userPrompt, {
+      temperature: 0.75,
+      maxOutputTokens: 240,
+      timeoutMs: REACTION_TIMEOUT_MS,
+    });
     const parsed = reactionSchema.parse(JSON.parse(stripJsonFences(raw)));
     return parsed;
   } catch {

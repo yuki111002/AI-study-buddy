@@ -3,6 +3,7 @@ import {
   QUIZ_QUESTION_COUNT,
   calculateNextFrustration,
   getClosingReaction,
+  getFallbackBuddyReaction,
   getVoiceProfile,
   mapMoodState,
 } from "@/lib/frustration";
@@ -57,5 +58,32 @@ describe("frustration engine", () => {
     expect(ace.line.length).toBeGreaterThan(10);
     expect(rough.mood).toBe("meltdown");
     expect(rough.line.length).toBeGreaterThan(10);
+  });
+
+  it("rotates varied fallback reactions during meltdown and always names the wrong choice, correct answer, and explanation", () => {
+    const first = getFallbackBuddyReaction({
+      isCorrect: false,
+      moodState: "meltdown",
+      selectedOption: "Madrid",
+      correctOption: "Ghent",
+      baseExplanation: "Jose Rizal published El Filibusterismo in Ghent in 1891.",
+      variantSeed: 0,
+    });
+    const second = getFallbackBuddyReaction({
+      isCorrect: false,
+      moodState: "meltdown",
+      selectedOption: "Padre Damaso",
+      correctOption: "Simoun",
+      baseExplanation: "Crisostomo Ibarra returns disguised as the jeweler Simoun.",
+      variantSeed: 1,
+    });
+
+    expect(first.buddyLine).not.toBe(second.buddyLine);
+    expect(first.buddyLine).toContain("Madrid");
+    expect(first.buddyLine).toContain("Ghent");
+    expect(first.buddyLine).toContain("1891");
+    expect(second.buddyLine).toContain("Padre Damaso");
+    expect(second.buddyLine).toContain("Simoun");
+    expect(second.buddyLine).toContain("jeweler");
   });
 });
