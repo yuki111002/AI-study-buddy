@@ -58,7 +58,7 @@ describe("CornerBuddy mascot component", () => {
     expect(onToggleMute).toHaveBeenCalledTimes(1);
   });
 
-  it("hides the speech bubble when dialogue is empty while keeping mood, frustration, and mute visible", () => {
+  it("hides the speech bubble when dialogue is empty and hides frustration percentages while keeping mood and mute visible", () => {
     render(
       <CornerBuddy
         mood="annoyed"
@@ -75,9 +75,44 @@ describe("CornerBuddy mascot component", () => {
       "data-mood",
       "annoyed"
     );
-    expect(screen.getByText(/Pip · Annoyed \(20%\)/i)).toBeInTheDocument();
+    expect(screen.getByText("Pip · Annoyed")).toBeInTheDocument();
+    expect(screen.queryByText(/20%/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /mute buddy voice/i })
+    ).toBeInTheDocument();
+  });
+
+  it("justifies speech bubble text, docks in flow on mobile (lg:fixed on desktop), and supports minimizing the bubble", () => {
+    render(
+      <CornerBuddy
+        mood="chill"
+        isSpeaking={false}
+        dialogue="Here is a detailed explanation of the concept."
+        frustrationScore={60}
+        muted={false}
+        onToggleMute={vi.fn()}
+        variant="fixed"
+      />
+    );
+
+    const aside = screen.getByLabelText(/study buddy mascot/i);
+    expect(aside.className).toContain("lg:fixed");
+    expect(aside.className).not.toMatch(/(?:^|\s)fixed(?:\s|$)/);
+    expect(screen.queryByText(/60%/)).not.toBeInTheDocument();
+
+    const text = screen.getByText("Here is a detailed explanation of the concept.");
+    expect(text.className).toContain("text-justify");
+
+    const minimizeBtn = screen.getByRole("button", { name: /minimize pip/i });
+    fireEvent.click(minimizeBtn);
+    expect(
+      screen.queryByText("Here is a detailed explanation of the concept.")
+    ).not.toBeInTheDocument();
+
+    const expandBtn = screen.getByRole("button", { name: /show pip/i });
+    fireEvent.click(expandBtn);
+    expect(
+      screen.getByText("Here is a detailed explanation of the concept.")
     ).toBeInTheDocument();
   });
 });

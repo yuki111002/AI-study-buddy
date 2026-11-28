@@ -195,6 +195,42 @@ export async function generateQuizQuestions(input: {
   return parseQuizQuestionsJson(raw);
 }
 
+function ensureSentence(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+function ensureExplanationInBuddyLine(
+  buddyLine: string,
+  correctOption: string,
+  explanation: string
+): string {
+  const cleanLine = ensureSentence(buddyLine);
+  const cleanOption = correctOption.trim();
+  const cleanExplanation = ensureSentence(explanation);
+  const lowerLine = cleanLine.toLowerCase();
+
+  const parts = [cleanLine];
+  const hasOption =
+    !cleanOption || lowerLine.includes(cleanOption.toLowerCase());
+
+  if (!hasOption) {
+    parts.push(`The right answer is "${cleanOption}".`);
+  }
+
+  if (cleanExplanation) {
+    const probe = cleanExplanation
+      .toLowerCase()
+      .slice(0, Math.min(30, cleanExplanation.length));
+    if (!lowerLine.includes(probe)) {
+      parts.push(cleanExplanation);
+    }
+  }
+
+  return parts.filter(Boolean).join(" ");
+}
+
 export async function generateBuddyReaction(input: {
   questionText: string;
   selectedOption: string;
@@ -224,7 +260,7 @@ export async function generateBuddyReaction(input: {
     'Return ONLY valid JSON: {"buddyLine":string,"explanation":string}.',
     "Vary your phrasing every time and never repeat stock phrases or wording from avoidRepeating.",
     "When isCorrect is false (especially in frustrated or meltdown moodState): buddyLine MUST be 2 to 3 natural spoken sentences staying in character as a frustrated study buddy that explicitly explain why selectedOption is wrong, state correctOption as the right answer, and explain why using referenceExplanation.",
-    "When isCorrect is true: buddyLine should be 1 to 2 lively spoken sentences matching moodState and frustrationScore (playful, never cruel).",
+    "When isCorrect is true: buddyLine should be 1 to 2 lively spoken sentences matching moodState and frustrationScore (playful, never cruel) while affirming correctOption and briefly referencing referenceExplanation.",
     "explanation: 1 to 2 clear sentences explaining why correctOption is right.",
   ].join("\n");
 
@@ -246,7 +282,15 @@ export async function generateBuddyReaction(input: {
       timeoutMs: REACTION_TIMEOUT_MS,
     });
     const parsed = reactionSchema.parse(JSON.parse(stripJsonFences(raw)));
-    return parsed;
+    const finalExplanation = parsed.explanation || input.baseExplanation;
+    return {
+      buddyLine: ensureExplanationInBuddyLine(
+        parsed.buddyLine,
+        input.correctOption,
+        finalExplanation
+      ),
+      explanation: finalExplanation,
+    };
   } catch {
     return fallback;
   }

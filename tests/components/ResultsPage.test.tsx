@@ -54,7 +54,7 @@ describe("ResultsPage voice playback", () => {
     vi.restoreAllMocks();
   });
 
-  it("auto-speaks Pip's closing reaction on load and replays it when Replay Pip's Reaction is clicked", async () => {
+  it("auto-speaks Pip's closing reaction on load and replays it when Play Pip's Closing Remarks is clicked", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify(MOCK_RESULTS), {
         status: 200,
@@ -67,16 +67,19 @@ describe("ResultsPage voice playback", () => {
     await waitFor(() => {
       expect(speakMock).toHaveBeenCalledTimes(1);
     });
+    expect(
+      screen.getByText(MOCK_RESULTS.closingReaction.line)
+    ).toBeInTheDocument();
     expect(speakMock).toHaveBeenCalledWith(
       MOCK_RESULTS.closingReaction.line,
       MOCK_RESULTS.peakFrustration,
       MOCK_RESULTS.closingReaction.mood
     );
 
-    const replayBtn = screen.getByRole("button", {
-      name: /Replay Pip's Reaction/i,
+    const playBtn = screen.getByRole("button", {
+      name: /Play Pip's Closing Remarks/i,
     });
-    fireEvent.click(replayBtn);
+    fireEvent.click(playBtn);
 
     expect(speakMock).toHaveBeenCalledTimes(2);
   });

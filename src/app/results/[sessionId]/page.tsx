@@ -122,6 +122,11 @@ export default function ResultsPage() {
     };
   }, [sessionId, stop]);
 
+  const closingLine =
+    results?.closingReaction?.line?.trim() ||
+    "Quiz complete! Check your review below to see how you did.";
+  const closingMood: BuddyVisualMood = results?.closingReaction?.mood ?? "chill";
+
   useEffect(() => {
     if (
       !results ||
@@ -131,22 +136,18 @@ export default function ResultsPage() {
       return;
     }
     autoSpokenSessionRef.current = results.sessionId;
-    void speak(
-      results.closingReaction.line,
-      results.peakFrustration,
-      results.closingReaction.mood
-    );
-  }, [results, muted, speak]);
+    void speak(closingLine, results.peakFrustration, closingMood);
+  }, [results, muted, speak, closingLine, closingMood]);
 
   const percent = results
     ? Math.round((results.score / results.totalQuestions) * 100)
     : 0;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav />
 
-      <main className="mx-auto w-full max-w-[1600px] px-6 py-10 sm:px-8 lg:px-12">
+      <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-8 sm:py-10 lg:px-12">
         {loading && (
           <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
@@ -166,8 +167,8 @@ export default function ResultsPage() {
         {results && !loading && (
           <div className="space-y-8">
             {/* Summary Banner */}
-            <section className="grid items-center gap-6 rounded-3xl border border-border bg-card p-6 shadow-xl sm:p-8 lg:grid-cols-2">
-              <div>
+            <section className="grid grid-cols-1 items-center gap-6 rounded-3xl border border-border bg-card p-5 shadow-xl sm:p-8 lg:grid-cols-2">
+              <div className="min-w-0">
                 <p className="text-xs font-bold tracking-wide text-primary uppercase">
                   Quiz Complete · {results.deckTitle}
                 </p>
@@ -235,11 +236,11 @@ export default function ResultsPage() {
                 )}
               </div>
 
-              <div className="flex flex-col items-center gap-3 sm:items-end">
+              <div className="flex min-w-0 flex-col items-center gap-3 sm:items-end">
                 <CornerBuddy
-                  mood={results.closingReaction.mood}
+                  mood={closingMood}
                   isSpeaking={isSpeaking}
-                  dialogue={results.closingReaction.line}
+                  dialogue={closingLine}
                   frustrationScore={results.peakFrustration}
                   muted={muted}
                   onToggleMute={toggleMute}
@@ -248,16 +249,12 @@ export default function ResultsPage() {
                 <button
                   type="button"
                   onClick={() =>
-                    void speak(
-                      results.closingReaction.line,
-                      results.peakFrustration,
-                      results.closingReaction.mood
-                    )
+                    void speak(closingLine, results.peakFrustration, closingMood)
                   }
                   className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2 text-sm font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
                 >
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
-                  Replay Pip&apos;s Reaction
+                  <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Play Pip&apos;s Closing Remarks
                 </button>
               </div>
             </section>

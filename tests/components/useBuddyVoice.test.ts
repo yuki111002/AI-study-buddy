@@ -58,7 +58,8 @@ describe("useBuddyVoice hook", () => {
     expect(speakMock).toHaveBeenCalledTimes(1);
     expect(lastUtterance).not.toBeNull();
     expect(lastUtterance!.pitch).toBeGreaterThan(1.2);
-    expect(lastUtterance!.rate).toBeGreaterThan(1.2);
+    expect(lastUtterance!.rate).toBeGreaterThanOrEqual(0.9);
+    expect(lastUtterance!.rate).toBeLessThanOrEqual(1.02);
     expect(result.current.isSpeaking).toBe(true);
 
     act(() => {

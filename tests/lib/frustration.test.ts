@@ -40,11 +40,16 @@ describe("frustration engine", () => {
     expect(mapMoodState(100)).toBe("meltdown");
   });
 
-  it("scales voice pitch and rate with frustration and supports happy mood", () => {
+  it("scales voice pitch and keeps speech rate in a natural 0.90–1.02 range even at max frustration", () => {
     const chill = getVoiceProfile(0, "chill");
     const meltdown = getVoiceProfile(90, "meltdown");
+    const maxMeltdown = getVoiceProfile(100, "meltdown");
     const happy = getVoiceProfile(10, "happy");
 
+    for (const profile of [chill, meltdown, maxMeltdown, happy]) {
+      expect(profile.rate).toBeGreaterThanOrEqual(0.9);
+      expect(profile.rate).toBeLessThanOrEqual(1.02);
+    }
     expect(meltdown.rate).toBeGreaterThan(chill.rate);
     expect(meltdown.pitch).toBeGreaterThan(chill.pitch);
     expect(happy.pitch).toBeGreaterThanOrEqual(1.1);
@@ -85,5 +90,19 @@ describe("frustration engine", () => {
     expect(second.buddyLine).toContain("Padre Damaso");
     expect(second.buddyLine).toContain("Simoun");
     expect(second.buddyLine).toContain("jeweler");
+  });
+
+  it("includes the correct answer and explanation in fallback reactions for correct answers too", () => {
+    const right = getFallbackBuddyReaction({
+      isCorrect: true,
+      moodState: "chill",
+      selectedOption: "Ghent",
+      correctOption: "Ghent",
+      baseExplanation: "Jose Rizal published El Filibusterismo in Ghent in 1891.",
+      variantSeed: 0,
+    });
+
+    expect(right.buddyLine).toContain("Ghent");
+    expect(right.buddyLine).toContain("1891");
   });
 });

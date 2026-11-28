@@ -320,4 +320,57 @@ describe("server-side AI service", () => {
     expect(r1.buddyLine).not.toBe(r2.buddyLine);
     expect(r1.explanation).toBe("2 plus 2 equals 4.");
   });
+
+  it("always includes correctOption and explanation in Pip's buddyLine even if AI omits them or fails on a right answer", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        buddyLine: "Oof, wrong pick! Try harder next time.",
+                        explanation: "Photosynthesis takes place in chloroplasts.",
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+      )
+      .mockRejectedValueOnce(new Error("timeout"));
+
+    const aiOmitted = await generateBuddyReaction({
+      questionText: "Where does photosynthesis occur?",
+      selectedOption: "Ribosome",
+      correctOption: "Chloroplast",
+      isCorrect: false,
+      moodState: "annoyed",
+      frustrationScore: 20,
+      baseExplanation: "Photosynthesis takes place in chloroplasts.",
+    });
+
+    expect(aiOmitted.buddyLine).toContain("Chloroplast");
+    expect(aiOmitted.buddyLine).toContain("Photosynthesis takes place in chloroplasts.");
+
+    const rightFallback = await generateBuddyReaction({
+      questionText: "Where does photosynthesis occur?",
+      selectedOption: "Chloroplast",
+      correctOption: "Chloroplast",
+      isCorrect: true,
+      moodState: "chill",
+      frustrationScore: 0,
+      baseExplanation: "Photosynthesis takes place in chloroplasts.",
+    });
+
+    expect(rightFallback.buddyLine).toContain("Chloroplast");
+    expect(rightFallback.buddyLine).toContain("Photosynthesis takes place in chloroplasts.");
+  });
 });

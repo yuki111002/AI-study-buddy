@@ -133,7 +133,7 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
       const utterance = new SpeechSynthesisUtterance(text);
       const profile = getVoiceProfile(frustrationScore, mood);
       utterance.pitch = profile.pitch;
-      utterance.rate = profile.rate;
+      utterance.rate = Math.max(0.9, Math.min(1.02, profile.rate));
       utterance.onstart = () => setIsSpeaking(true);
       utterance.onend = () => setIsSpeaking(false);
       utterance.onerror = () => setIsSpeaking(false);

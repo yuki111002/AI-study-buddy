@@ -125,7 +125,13 @@ describe("QuizPage fast feedback & instant next question", () => {
     expect(
       screen.queryByText("El Filibusterismo was published in Ghent in 1891.")
     ).not.toBeInTheDocument();
-    expect(screen.getByText(/Not quite! Frustration \+20/i)).toBeInTheDocument();
+    expect(screen.getByText(/Not quite!/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Frustration \+20/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/frustration meter/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/20%/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Where was El Filibusterismo published?").className
+    ).toContain("text-justify");
 
     // Click Next Question — transitions immediately, clears Pip's speech bubble, stops voice, and keeps Pip's mood
     fireEvent.click(screen.getByRole("button", { name: /Next Question/i }));

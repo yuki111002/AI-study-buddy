@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { CornerBuddy } from "@/components/CornerBuddy";
-import { FrustrationMeter } from "@/components/FrustrationMeter";
 import { useBuddyVoice } from "@/hooks/useBuddyVoice";
 import type { BuddyVisualMood, MoodState } from "@/lib/frustration";
 
@@ -228,17 +227,16 @@ export default function QuizPage() {
   }
 
   const frustrationScore = quiz?.session.frustrationScore ?? 0;
-  const moodState: MoodState = quiz?.session.moodState ?? "chill";
   const questionNumber = quiz?.currentQuestion
     ? quiz.currentQuestion.orderIndex + 1
     : 1;
   const totalQuestions = quiz?.totalQuestions ?? 10;
 
   return (
-    <div className="min-h-screen bg-background pb-56 lg:pb-12">
+    <div className="min-h-screen w-full overflow-x-clip bg-background pb-10 lg:pb-12">
       <AppNav />
 
-      <main className="mx-auto w-full max-w-[1600px] px-6 py-8 sm:px-8 sm:py-10 lg:px-12">
+      <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-8 sm:py-10 lg:px-12">
         <div className="mx-auto w-full max-w-4xl lg:mx-0 lg:max-w-[calc(100%-26rem)]">
         {loading && !quiz && (
           <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
@@ -295,12 +293,9 @@ export default function QuizPage() {
               />
             </div>
 
-            {/* Frustration Meter */}
-            <FrustrationMeter score={frustrationScore} mood={moodState} />
-
             {/* Question Card */}
-            <section className="rounded-3xl border border-border bg-card p-6 shadow-md sm:p-8">
-              <h2 className="text-xl leading-snug font-bold text-foreground sm:text-2xl">
+            <section className="rounded-3xl border border-border bg-card p-4 shadow-md sm:p-8">
+              <h2 className="text-justify text-lg leading-snug font-bold text-foreground sm:text-2xl">
                 {quiz.currentQuestion.prompt}
               </h2>
 
@@ -438,8 +433,8 @@ export default function QuizPage() {
                       }`}
                     >
                       {feedback.isCorrect
-                        ? "Correct! Frustration -10"
-                        : "Not quite! Frustration +20"}
+                        ? "Correct! Nice work."
+                        : "Not quite! Check Pip's explanation below."}
                     </p>
                     <button
                       type="button"
@@ -456,19 +451,21 @@ export default function QuizPage() {
             </section>
           </div>
         )}
+
+        {/* Below question card on mobile, floating bottom-right corner dock on desktop */}
+        <div className="mt-6 lg:mt-0">
+          <CornerBuddy
+            mood={visualMood}
+            isSpeaking={isSpeaking}
+            dialogue={dialogue}
+            frustrationScore={frustrationScore}
+            muted={muted}
+            onToggleMute={toggleMute}
+            variant="fixed"
+          />
+        </div>
         </div>
       </main>
-
-      {/* Fixed Bottom-Right Corner Mascot */}
-      <CornerBuddy
-        mood={visualMood}
-        isSpeaking={isSpeaking}
-        dialogue={dialogue}
-        frustrationScore={frustrationScore}
-        muted={muted}
-        onToggleMute={toggleMute}
-        variant="fixed"
-      />
     </div>
   );
 }

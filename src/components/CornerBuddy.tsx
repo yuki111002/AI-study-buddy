@@ -1,13 +1,14 @@
 "use client";
 
-import { Volume2, VolumeX } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Volume2, VolumeX } from "lucide-react";
 import type { BuddyVisualMood } from "@/lib/frustration";
 
 export interface CornerBuddyProps {
   mood: BuddyVisualMood;
   isSpeaking: boolean;
   dialogue?: string | null;
-  frustrationScore: number;
+  frustrationScore?: number;
   muted: boolean;
   onToggleMute: () => void;
   variant?: "fixed" | "inline";
@@ -224,14 +225,15 @@ export function CornerBuddy({
   mood,
   isSpeaking,
   dialogue,
-  frustrationScore,
   muted,
   onToggleMute,
   variant = "fixed",
 }: CornerBuddyProps) {
+  const [minimizedDialogue, setMinimizedDialogue] = useState<string | null>(null);
   const meta = MOOD_META[mood];
   const trimmedDialogue = dialogue?.trim() ?? "";
   const hasDialogue = trimmedDialogue.length > 0;
+  const isMinimized = hasDialogue && minimizedDialogue === trimmedDialogue;
   const animationClass = isSpeaking
     ? "animate-buddy-talk"
     : mood === "meltdown" || mood === "frustrated"
@@ -240,42 +242,63 @@ export function CornerBuddy({
 
   const wrapperClass =
     variant === "fixed"
-      ? "fixed bottom-4 right-4 z-40 flex max-w-xs sm:max-w-sm flex-col items-end gap-2"
-      : "flex flex-col items-center sm:items-end gap-3";
+      ? "relative flex w-full flex-col items-stretch gap-2 lg:fixed lg:bottom-6 lg:right-6 lg:z-40 lg:w-full lg:max-w-sm lg:items-end"
+      : "flex w-full flex-col items-center gap-3 sm:items-end";
 
   const headerControls = (
     <div className="flex items-center justify-between gap-2">
       <span
         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${meta.badgeClass}`}
       >
-        Pip · {meta.label} ({frustrationScore}%)
+        Pip · {meta.label}
       </span>
-      <button
-        type="button"
-        onClick={onToggleMute}
-        aria-label={muted ? "Unmute buddy voice" : "Mute buddy voice"}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted text-foreground transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
-      >
-        {muted ? (
-          <VolumeX className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        ) : (
-          <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
+      <div className="flex items-center gap-1.5">
+        {hasDialogue && (
+          <button
+            type="button"
+            onClick={() =>
+              setMinimizedDialogue(isMinimized ? null : trimmedDialogue)
+            }
+            aria-label={
+              isMinimized ? "Show Pip's message" : "Minimize Pip's message"
+            }
+            aria-expanded={!isMinimized}
+            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-muted text-foreground transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+          >
+            {isMinimized ? (
+              <ChevronUp className="h-4 w-4 text-primary" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            )}
+          </button>
         )}
-      </button>
+        <button
+          type="button"
+          onClick={onToggleMute}
+          aria-label={muted ? "Unmute buddy voice" : "Mute buddy voice"}
+          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-border bg-muted text-foreground transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+        >
+          {muted ? (
+            <VolumeX className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          ) : (
+            <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
+          )}
+        </button>
+      </div>
     </div>
   );
 
   return (
     <aside aria-label="Study buddy mascot" className={wrapperClass}>
-      {/* Speech Bubble (hidden when dialogue is empty so Pip sits cleanly with mood pill + mute) */}
-      {hasDialogue ? (
+      {/* Speech Bubble (hidden when dialogue is empty or minimized) */}
+      {hasDialogue && !isMinimized ? (
         <div
           role="status"
           aria-live="polite"
           className="w-full rounded-2xl border-2 border-border bg-card p-3.5 shadow-lg"
         >
           <div className="mb-1.5">{headerControls}</div>
-          <p className="max-h-44 overflow-y-auto text-sm leading-relaxed font-semibold text-foreground">
+          <p className="max-h-40 overflow-y-auto text-justify text-sm leading-relaxed font-semibold text-foreground sm:max-h-48">
             {trimmedDialogue}
           </p>
         </div>
@@ -288,7 +311,7 @@ export function CornerBuddy({
       {/* Animated Mascot Avatar */}
       <div
         data-testid="corner-buddy-avatar"
-        className={`rounded-full bg-card/90 p-1.5 shadow-md ring-2 ring-border ${animationClass}`}
+        className={`self-end rounded-full bg-card/90 p-1.5 shadow-md ring-2 ring-border ${animationClass}`}
       >
         <StudySpiritSvg mood={mood} isSpeaking={isSpeaking} />
       </div>

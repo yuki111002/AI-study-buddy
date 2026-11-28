@@ -112,11 +112,11 @@ function CreateQuizContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav />
 
-      <main className="mx-auto w-full max-w-5xl px-6 py-10 sm:px-8 sm:py-12 lg:px-12">
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-xl sm:p-8">
+      <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-12 lg:px-12">
+        <div className="rounded-3xl border border-border bg-card p-5 shadow-xl sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             10-Question Pilot
@@ -176,8 +176,11 @@ function CreateQuizContent() {
             </div>
 
             <div>
-              <span className="mb-1.5 block text-sm font-bold text-foreground">
-                Or Upload Study File (.txt or .pdf, max 4 MB)
+              <span className="mb-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-bold text-foreground">
+                <span>Or Upload Study File</span>
+                <span className="whitespace-nowrap text-xs font-semibold text-muted-foreground">
+                  (.txt or .pdf, max 4 MB)
+                </span>
               </span>
               <input
                 ref={fileInputRef}
@@ -260,8 +263,9 @@ function CreateQuizContent() {
                     {elapsedSeconds}s elapsed
                   </span>
                 </div>
-                <p className="mt-1 text-xs font-medium text-muted-foreground">
-                  This usually takes around 30 to 60 seconds...
+                <p className="mt-1 text-pretty text-xs leading-relaxed font-medium text-muted-foreground">
+                  This usually takes around{" "}
+                  <span className="whitespace-nowrap">30 to 60 seconds...</span>
                 </p>
                 <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
                   <div

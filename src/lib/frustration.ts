@@ -30,12 +30,12 @@ export function getVoiceProfile(
   mood: BuddyVisualMood
 ): { pitch: number; rate: number } {
   if (mood === "happy") {
-    return { pitch: 1.18, rate: 1.04 };
+    return { pitch: 1.14, rate: 0.98 };
   }
   const normalized = Math.max(0, Math.min(100, frustrationScore)) / 100;
   return {
-    pitch: Number((1.0 + normalized * 0.35).toFixed(2)),
-    rate: Number((0.98 + normalized * 0.32).toFixed(2)),
+    pitch: Number((1.0 + normalized * 0.28).toFixed(2)),
+    rate: Number((0.9 + normalized * 0.12).toFixed(2)),
   };
 }
 
@@ -173,8 +173,15 @@ export function getFallbackBuddyReaction(input: FallbackReactionInput): {
 
   if (input.isCorrect) {
     const options = RIGHT_TEMPLATES[input.moodState];
+    const lead = options[pickIndex(options.length, input.variantSeed)];
+    const cleanOption = input.correctOption.trim();
+    const mentionsAnswer =
+      !cleanOption || cleanExplanation.includes(cleanOption);
+    const detail = mentionsAnswer
+      ? cleanExplanation
+      : `"${cleanOption}" is right. ${cleanExplanation}`.trim();
     return {
-      buddyLine: options[pickIndex(options.length, input.variantSeed)],
+      buddyLine: detail ? `${lead} ${detail}` : lead,
       explanation: input.baseExplanation,
     };
   }
