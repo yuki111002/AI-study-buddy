@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import {
+  QUIZ_QUESTION_COUNT,
+  calculateNextFrustration,
+  getClosingReaction,
+  getVoiceProfile,
+  mapMoodState,
+} from "@/lib/frustration";
+
+describe("frustration engine", () => {
+  it("caps pilot quizzes strictly at 10 questions", () => {
+    expect(QUIZ_QUESTION_COUNT).toBe(10);
+  });
+
+  it("increments frustration by +20 on wrong answers and clamps at 100", () => {
+    expect(calculateNextFrustration(0, false)).toBe(20);
+    expect(calculateNextFrustration(45, false)).toBe(65);
+    expect(calculateNextFrustration(90, false)).toBe(100);
+    expect(calculateNextFrustration(100, false)).toBe(100);
+  });
+
+  it("decrements frustration by -10 on correct answers and clamps at 0", () => {
+    expect(calculateNextFrustration(0, true)).toBe(0);
+    expect(calculateNextFrustration(5, true)).toBe(0);
+    expect(calculateNextFrustration(25, true)).toBe(15);
+    expect(calculateNextFrustration(100, true)).toBe(90);
+  });
+
+  it("maps frustration scores across all five mood thresholds", () => {
+    expect(mapMoodState(0)).toBe("chill");
+    expect(mapMoodState(19)).toBe("chill");
+    expect(mapMoodState(20)).toBe("annoyed");
+    expect(mapMoodState(39)).toBe("annoyed");
+    expect(mapMoodState(40)).toBe("stressed");
+    expect(mapMoodState(59)).toBe("stressed");
+    expect(mapMoodState(60)).toBe("frustrated");
+    expect(mapMoodState(79)).toBe("frustrated");
+    expect(mapMoodState(80)).toBe("meltdown");
+    expect(mapMoodState(100)).toBe("meltdown");
+  });
+
+  it("scales voice pitch and rate with frustration and supports happy mood", () => {
+    const chill = getVoiceProfile(0, "chill");
+    const meltdown = getVoiceProfile(90, "meltdown");
+    const happy = getVoiceProfile(10, "happy");
+
+    expect(meltdown.rate).toBeGreaterThan(chill.rate);
+    expect(meltdown.pitch).toBeGreaterThan(chill.pitch);
+    expect(happy.pitch).toBeGreaterThanOrEqual(1.1);
+  });
+
+  it("generates closing reactions based on final score and peak frustration", () => {
+    const ace = getClosingReaction(9, 10, 20);
+    const rough = getClosingReaction(3, 10, 90);
+
+    expect(ace.mood).toBe("happy");
+    expect(ace.line.length).toBeGreaterThan(10);
+    expect(rough.mood).toBe("meltdown");
+    expect(rough.line.length).toBeGreaterThan(10);
+  });
+});
