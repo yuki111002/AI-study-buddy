@@ -233,10 +233,10 @@ export default function QuizPage() {
   const totalQuestions = quiz?.totalQuestions ?? 10;
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-background pb-10 lg:pb-12">
+    <div className="min-h-screen w-full overflow-x-clip bg-background pb-8">
       <AppNav />
 
-      <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-8 sm:py-10 lg:px-12">
+      <main className="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-10">
         <div className="mx-auto w-full max-w-4xl lg:mx-0 lg:max-w-[calc(100%-26rem)]">
         {loading && !quiz && (
           <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
@@ -261,7 +261,7 @@ export default function QuizPage() {
         )}
 
         {quiz?.currentQuestion && (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* Quiz Header + Progress */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -294,8 +294,8 @@ export default function QuizPage() {
             </div>
 
             {/* Question Card */}
-            <section className="rounded-3xl border border-border bg-card p-4 shadow-md sm:p-8">
-              <h2 className="text-justify text-lg leading-snug font-bold text-foreground sm:text-2xl">
+            <section className="rounded-3xl border border-border bg-card p-4 shadow-md sm:p-6">
+              <h2 className="text-left text-pretty text-lg leading-relaxed font-bold text-foreground sm:text-2xl">
                 {quiz.currentQuestion.prompt}
               </h2>
 

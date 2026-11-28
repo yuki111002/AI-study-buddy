@@ -16,6 +16,12 @@ export async function GET(request: Request) {
       take: 20,
       include: {
         _count: { select: { questions: true, sessions: true } },
+        sessions: {
+          where: { userId: user.userId, status: "in_progress" },
+          orderBy: { startedAt: "desc" },
+          take: 1,
+          select: { id: true, currentIndex: true },
+        },
       },
     }),
     prisma.quizSession.findMany({
@@ -54,14 +60,20 @@ export async function GET(request: Request) {
       averageScore,
       peakFrustrationSurvived,
     },
-    decks: decks.map((d) => ({
-      id: d.id,
-      title: d.title,
-      questionCount: d._count.questions,
-      attemptCount: d._count.sessions,
-      hasSourceText: Boolean(d.sourceText && d.sourceText.trim().length > 0),
-      createdAt: d.createdAt,
-    })),
+    decks: decks.map((d) => {
+      const draft = d.sessions?.[0];
+      return {
+        id: d.id,
+        title: d.title,
+        questionCount: d._count.questions,
+        attemptCount: d._count.sessions,
+        hasSourceText: Boolean(d.sourceText && d.sourceText.trim().length > 0),
+        activeSession: draft
+          ? { id: draft.id, currentIndex: draft.currentIndex }
+          : null,
+        createdAt: d.createdAt,
+      };
+    }),
     recentSessions: recentSessions.map((s) => ({
       id: s.id,
       deckId: s.deckId,

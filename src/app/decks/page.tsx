@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Layers,
   Loader2,
+  Play,
   PlusCircle,
   RotateCcw,
   Sparkles,
@@ -20,6 +21,7 @@ interface DecksResponse {
     title: string;
     questionCount: number;
     attemptCount: number;
+    activeSession?: { id: string; currentIndex: number } | null;
     createdAt: string;
   }>;
 }
@@ -93,8 +95,8 @@ export default function DecksPage() {
     <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav userName={data?.user.name} userEmail={data?.user.email} />
 
-      <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:space-y-8 sm:px-8 sm:py-10 lg:px-12">
-        <div className="flex min-w-0 flex-col items-start gap-3">
+      <main className="mx-auto w-full max-w-[1600px] space-y-5 px-4 pt-4 pb-8 sm:space-y-6 sm:px-6 sm:pt-6 lg:px-10">
+        <div className="flex min-w-0 flex-col items-start gap-2">
           <Link
             href="/dashboard"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 py-1 text-sm font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -159,9 +161,9 @@ export default function DecksPage() {
         )}
 
         {data && !loading && (
-          <section aria-label="Saved study decks" className="mt-8">
+          <section aria-label="Saved study decks">
             {data.decks.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center">
+              <div className="rounded-3xl border border-dashed border-border bg-card p-8 text-center">
                 <p className="text-base font-bold text-foreground">
                   No saved study decks yet
                 </p>
@@ -177,7 +179,7 @@ export default function DecksPage() {
                 </Link>
               </div>
             ) : (
-              <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {data.decks.map((deck) => {
                   const isRetaking =
                     busyAction?.deckId === deck.id &&
@@ -196,7 +198,7 @@ export default function DecksPage() {
                   return (
                     <li
                       key={deck.id}
-                      className="flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:gap-5 sm:p-7"
+                      className="flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
                     >
                       <div className="min-w-0">
                         <h2 className="text-base leading-snug font-bold text-foreground [overflow-wrap:anywhere]">
@@ -212,7 +214,24 @@ export default function DecksPage() {
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {deck.activeSession && (
+                          <Link
+                            href={`/quiz/${deck.activeSession.id}`}
+                            className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            <Play
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            Continue (Q
+                            {Math.min(
+                              deck.activeSession.currentIndex + 1,
+                              deck.questionCount || 10
+                            )}
+                            /{deck.questionCount || 10})
+                          </Link>
+                        )}
                         <button
                           type="button"
                           disabled={Boolean(busyAction)}

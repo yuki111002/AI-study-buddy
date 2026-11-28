@@ -10,6 +10,7 @@ import {
   Flame,
   Layers,
   Loader2,
+  Play,
   RotateCcw,
   Sparkles,
   Trophy,
@@ -29,6 +30,7 @@ interface DashboardData {
     questionCount: number;
     attemptCount: number;
     hasSourceText: boolean;
+    activeSession?: { id: string; currentIndex: number } | null;
     createdAt: string;
   }>;
   recentSessions: Array<{
@@ -116,8 +118,8 @@ export default function DashboardPage() {
     <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav userName={data?.user.name} userEmail={data?.user.email} />
 
-      <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:space-y-8 sm:px-8 sm:py-10 lg:px-12">
-        <div className="min-w-0 space-y-1.5">
+      <main className="mx-auto w-full max-w-[1600px] space-y-5 px-4 pt-4 pb-8 sm:space-y-6 sm:px-6 sm:pt-6 lg:px-10">
+        <div className="min-w-0 space-y-1">
           <h1 className="break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {data ? `Hey ${data.user.name}, ready to study?` : "Your Study Dashboard"}
           </h1>
@@ -154,49 +156,49 @@ export default function DashboardPage() {
             {/* Stats Row */}
             <section
               aria-label="Study statistics"
-              className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6"
+              className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4"
             >
-              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Quizzes Completed
                   </span>
                   <Trophy className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 </div>
-                <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
+                <p className="mt-1.5 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.quizzesCompleted}
                 </p>
               </div>
 
-              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Average Score
                   </span>
                   <Award className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
                 </div>
-                <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
+                <p className="mt-1.5 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.averageScore}%
                 </p>
               </div>
 
-              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+              <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground">
                     Peak Frustration Survived
                   </span>
                   <Flame className="h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
                 </div>
-                <p className="mt-2 text-3xl font-bold text-foreground tabular-nums">
+                <p className="mt-1.5 text-3xl font-bold text-foreground tabular-nums">
                   {data.stats.peakFrustrationSurvived}%
                 </p>
               </div>
             </section>
 
             {/* Saved Decks & Recent Attempts */}
-            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2">
-              <section className="min-w-0 max-w-full rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-7">
-                <div className="mb-4 flex min-w-0 items-center justify-between gap-2 sm:mb-5">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <section className="min-w-0 max-w-full rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                <div className="mb-3.5 flex min-w-0 items-center justify-between gap-2 sm:mb-4">
                   <h2 className="inline-flex min-w-0 flex-1 items-center gap-2 text-base font-bold text-foreground sm:text-lg">
                     <Layers className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" aria-hidden="true" />
                     <span className="truncate">Saved Study Decks</span>
@@ -260,7 +262,7 @@ export default function DashboardPage() {
                       return (
                         <li
                           key={deck.id}
-                          className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 sm:gap-4 sm:p-5"
+                          className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 sm:gap-4 sm:p-4"
                         >
                           <div className="min-w-0 flex-1 basis-40 sm:basis-56">
                             <p className="leading-snug font-bold text-foreground [overflow-wrap:anywhere]">
@@ -275,6 +277,23 @@ export default function DashboardPage() {
                             </div>
                           </div>
                           <div className="flex max-w-full flex-wrap items-center gap-2">
+                            {deck.activeSession && (
+                              <Link
+                                href={`/quiz/${deck.activeSession.id}`}
+                                className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5"
+                              >
+                                <Play
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                Continue (Q
+                                {Math.min(
+                                  deck.activeSession.currentIndex + 1,
+                                  deck.questionCount || 10
+                                )}
+                                /{deck.questionCount || 10})
+                              </Link>
+                            )}
                             <button
                               type="button"
                               disabled={Boolean(busyAction)}
@@ -326,8 +345,8 @@ export default function DashboardPage() {
                 )}
               </section>
 
-              <section className="min-w-0 max-w-full rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-7">
-                <div className="mb-4 flex min-w-0 items-center justify-between gap-2 sm:mb-5">
+              <section className="min-w-0 max-w-full rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                <div className="mb-3.5 flex min-w-0 items-center justify-between gap-2 sm:mb-4">
                   <h2 className="inline-flex min-w-0 flex-1 items-center gap-2 text-base font-bold text-foreground sm:text-lg">
                     <BookOpen className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" aria-hidden="true" />
                     <span className="truncate">Recent Quiz Attempts</span>
@@ -361,7 +380,7 @@ export default function DashboardPage() {
                         <li key={session.id} className="min-w-0">
                           <Link
                             href={href}
-                            className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 transition hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:p-5"
+                            className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-3.5 transition hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:p-4"
                           >
                             <div className="min-w-0 flex-1 basis-40 sm:basis-52">
                               <p className="leading-snug font-bold text-foreground [overflow-wrap:anywhere]">

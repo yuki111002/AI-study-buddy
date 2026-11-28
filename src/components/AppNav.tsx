@@ -79,7 +79,7 @@ export function AppNav({
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-border bg-card/90 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-2 px-4 py-3 sm:gap-5 sm:px-8 sm:py-4 lg:px-12">
+      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-2 px-4 py-3 sm:gap-5 sm:px-6 sm:py-3.5 lg:px-10">
         <Link
           href="/dashboard"
           className="inline-flex min-w-0 items-center gap-2 text-base font-bold tracking-tight text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-2.5 sm:text-lg"

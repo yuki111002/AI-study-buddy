@@ -298,7 +298,7 @@ export function CornerBuddy({
           className="w-full rounded-2xl border-2 border-border bg-card p-3.5 shadow-lg"
         >
           <div className="mb-1.5">{headerControls}</div>
-          <p className="max-h-40 overflow-y-auto text-justify text-sm leading-relaxed font-semibold text-foreground sm:max-h-48">
+          <p className="max-h-40 overflow-y-auto text-left text-sm leading-relaxed font-semibold text-foreground sm:max-h-48">
             {trimmedDialogue}
           </p>
         </div>

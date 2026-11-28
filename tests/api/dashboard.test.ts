@@ -37,6 +37,7 @@ describe("GET /api/dashboard", () => {
         sourceText: "Mitochondria generate ATP.",
         createdAt: new Date("2026-11-28T10:00:00Z"),
         _count: { questions: 10, sessions: 2 },
+        sessions: [{ id: "sess_draft_1", currentIndex: 3 }],
       },
       {
         id: "deck_legacy",
@@ -44,6 +45,7 @@ describe("GET /api/dashboard", () => {
         sourceText: null,
         createdAt: new Date("2026-11-27T10:00:00Z"),
         _count: { questions: 10, sessions: 1 },
+        sessions: [],
       },
     ]);
     mockFindSessions
@@ -99,6 +101,11 @@ describe("GET /api/dashboard", () => {
     expect(data.decks[0].hasSourceText).toBe(true);
     expect(data.decks[1].hasSourceText).toBe(false);
     expect(data.decks[0].sourceText).toBeUndefined();
+    expect(data.decks[0].activeSession).toEqual({
+      id: "sess_draft_1",
+      currentIndex: 3,
+    });
+    expect(data.decks[1].activeSession).toBeNull();
     expect(data.recentSessions).toHaveLength(2);
     // Verify completed stats are queried without the recentSessions take: 20 cap
     expect(mockFindSessions).toHaveBeenCalledTimes(2);

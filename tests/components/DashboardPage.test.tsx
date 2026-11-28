@@ -25,6 +25,7 @@ const MOCK_DASHBOARD = {
       questionCount: 10,
       attemptCount: 1,
       hasSourceText: true,
+      activeSession: { id: "sess_draft_42", currentIndex: 3 },
       createdAt: "2026-11-28T10:00:00Z",
     },
     {
@@ -33,6 +34,7 @@ const MOCK_DASHBOARD = {
       questionCount: 10,
       attemptCount: 2,
       hasSourceText: false,
+      activeSession: null,
       createdAt: "2026-11-27T10:00:00Z",
     },
   ],
@@ -70,6 +72,11 @@ describe("DashboardPage saved deck actions", () => {
       name: /Retake/i,
     });
     expect(retakeButtons).toHaveLength(2);
+    const continueLinks = screen.getAllByRole("link", {
+      name: /Continue \(Q4\/10\)/i,
+    });
+    expect(continueLinks).toHaveLength(1);
+    expect(continueLinks[0]).toHaveAttribute("href", "/quiz/sess_draft_42");
     expect(
       screen.getAllByRole("button", { name: /New Questions/i })
     ).toHaveLength(2);

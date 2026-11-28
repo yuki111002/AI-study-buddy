@@ -64,8 +64,8 @@ export default function AttemptsPage() {
     <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav userName={data?.user.name} userEmail={data?.user.email} />
 
-      <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:space-y-8 sm:px-8 sm:py-10 lg:px-12">
-        <div className="flex min-w-0 flex-col items-start gap-3">
+      <main className="mx-auto w-full max-w-[1600px] space-y-5 px-4 pt-4 pb-8 sm:space-y-6 sm:px-6 sm:pt-6 lg:px-10">
+        <div className="flex min-w-0 flex-col items-start gap-2">
           <Link
             href="/dashboard"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 py-1 text-sm font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -108,9 +108,9 @@ export default function AttemptsPage() {
         )}
 
         {data && !loading && (
-          <section aria-label="Quiz attempts history" className="mt-8">
+          <section aria-label="Quiz attempts history">
             {data.attempts.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center">
+              <div className="rounded-3xl border border-dashed border-border bg-card p-8 text-center">
                 <p className="text-base font-bold text-foreground">
                   No quiz attempts yet
                 </p>
@@ -126,7 +126,7 @@ export default function AttemptsPage() {
                 </Link>
               </div>
             ) : (
-              <ul className="space-y-4">
+              <ul className="space-y-3">
                 {data.attempts.map((attempt) => {
                   const isDone = attempt.status === "completed";
                   const href = isDone
@@ -143,7 +143,7 @@ export default function AttemptsPage() {
                   return (
                     <li
                       key={attempt.id}
-                      className="flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-6"
+                      className="flex min-w-0 max-w-full flex-col justify-between gap-3.5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
                     >
                       <div className="min-w-0 flex-1">
                         <h2 className="text-base leading-snug font-bold text-foreground [overflow-wrap:anywhere]">

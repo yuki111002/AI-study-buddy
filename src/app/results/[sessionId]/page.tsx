@@ -147,7 +147,7 @@ export default function ResultsPage() {
     <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav />
 
-      <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-8 sm:py-10 lg:px-12">
+      <main className="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-10">
         {loading && (
           <div className="flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
@@ -165,9 +165,9 @@ export default function ResultsPage() {
         )}
 
         {results && !loading && (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {/* Summary Banner */}
-            <section className="grid grid-cols-1 items-center gap-6 rounded-3xl border border-border bg-card p-5 shadow-xl sm:p-8 lg:grid-cols-2">
+            <section className="grid grid-cols-1 items-center gap-5 rounded-3xl border border-border bg-card p-4 shadow-xl sm:p-6 lg:grid-cols-2">
               <div className="min-w-0">
                 <p className="text-xs font-bold tracking-wide text-primary uppercase">
                   Quiz Complete · {results.deckTitle}
@@ -273,7 +273,7 @@ export default function ResultsPage() {
                 results.attempts.map((attempt) => (
                   <article
                     key={attempt.id}
-                    className="rounded-2xl border border-border bg-card p-5 shadow-sm"
+                    className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="text-base font-bold text-foreground">

@@ -129,9 +129,9 @@ describe("QuizPage fast feedback & instant next question", () => {
     expect(screen.queryByText(/Frustration \+20/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/frustration meter/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/20%/)).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Where was El Filibusterismo published?").className
-    ).toContain("text-justify");
+    const promptEl = screen.getByText("Where was El Filibusterismo published?");
+    expect(promptEl.className).toContain("text-left");
+    expect(promptEl.className).not.toContain("text-justify");
 
     // Click Next Question — transitions immediately, clears Pip's speech bubble, stops voice, and keeps Pip's mood
     fireEvent.click(screen.getByRole("button", { name: /Next Question/i }));

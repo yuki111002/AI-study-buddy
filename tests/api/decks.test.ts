@@ -42,12 +42,23 @@ const { mockGenerateQuizQuestions, store, prismaMock } = vi.hoisted(() => {
       findMany: vi.fn(async ({ where }: { where: { userId: string } }) => {
         return Array.from(store.decks.values())
           .filter((d) => d.userId === where.userId)
-          .map((d) => ({
-            id: d.id,
-            title: d.title,
-            createdAt: new Date("2026-11-28T10:00:00Z"),
-            _count: { questions: d.questionCount, sessions: 1 },
-          }));
+          .map((d) => {
+            const draft = store.sessions.find(
+              (s) =>
+                s.deckId === d.id &&
+                s.userId === where.userId &&
+                s.status === "in_progress"
+            );
+            return {
+              id: d.id,
+              title: d.title,
+              createdAt: new Date("2026-11-28T10:00:00Z"),
+              _count: { questions: d.questionCount, sessions: 1 },
+              sessions: draft
+                ? [{ id: draft.id, currentIndex: draft.currentIndex }]
+                : [],
+            };
+          });
       }),
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
         const deck = store.decks.get(where.id);
@@ -208,11 +219,24 @@ describe("saved deck retake and regenerate API routes", () => {
   });
 
   describe("GET /api/decks", () => {
-    it("rejects unauthenticated requests with 401 and lists all decks for the signed-in user", async () => {
+    it("rejects unauthenticated requests with 401 and lists all decks with activeSession drafts for the signed-in user", async () => {
       const unauth = await decksListGet(
         new Request("http://localhost/api/decks")
       );
       expect(unauth.status).toBe(401);
+
+      store.sessions.push({
+        id: "sess_in_progress",
+        userId: "user_1",
+        deckId: "deck_1",
+        currentIndex: 4,
+        frustrationScore: 20,
+        peakFrustration: 20,
+        moodState: "annoyed",
+        wrongCount: 1,
+        score: 3,
+        status: "in_progress",
+      });
 
       const cookie = await authCookie("user_1");
       const res = await decksListGet(
@@ -226,7 +250,9 @@ describe("saved deck retake and regenerate API routes", () => {
         title: "El Filibusterismo",
         questionCount: 10,
         attemptCount: 1,
+        activeSession: { id: "sess_in_progress", currentIndex: 4 },
       });
+      expect(data.decks[1].activeSession).toBeNull();
     });
   });
 

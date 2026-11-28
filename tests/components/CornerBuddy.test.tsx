@@ -82,7 +82,7 @@ describe("CornerBuddy mascot component", () => {
     ).toBeInTheDocument();
   });
 
-  it("justifies speech bubble text, docks in flow on mobile (lg:fixed on desktop), and supports minimizing the bubble", () => {
+  it("uses left-aligned speech bubble text, docks in flow on mobile (lg:fixed on desktop), and supports minimizing the bubble", () => {
     render(
       <CornerBuddy
         mood="chill"
@@ -101,7 +101,8 @@ describe("CornerBuddy mascot component", () => {
     expect(screen.queryByText(/60%/)).not.toBeInTheDocument();
 
     const text = screen.getByText("Here is a detailed explanation of the concept.");
-    expect(text.className).toContain("text-justify");
+    expect(text.className).toContain("text-left");
+    expect(text.className).not.toContain("text-justify");
 
     const minimizeBtn = screen.getByRole("button", { name: /minimize pip/i });
     fireEvent.click(minimizeBtn);

@@ -115,8 +115,8 @@ function CreateQuizContent() {
     <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav />
 
-      <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-12 lg:px-12">
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-xl sm:p-8">
+      <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-10">
+        <div className="rounded-3xl border border-border bg-card p-4 shadow-xl sm:p-6">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             10-Question Pilot
