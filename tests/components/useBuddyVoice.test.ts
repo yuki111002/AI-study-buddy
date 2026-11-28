@@ -291,4 +291,82 @@ describe("useBuddyVoice hook", () => {
     expect(result.current.autoplayBlocked).toBe(true);
     expect(speakMock).toHaveBeenCalledTimes(1);
   });
+
+  it("exposes unlockAudio, aborts stalled /api/voice fetches after 5s, and falls back immediately to speechSynthesis", async () => {
+    vi.useFakeTimers();
+    try {
+      let capturedSignal: AbortSignal | undefined;
+      fetchMock.mockImplementationOnce(
+        (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            capturedSignal = init?.signal ?? undefined;
+            capturedSignal?.addEventListener("abort", () => {
+              reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+            });
+          })
+      );
+
+      const { result } = renderHook(() => useBuddyVoice());
+      expect(typeof result.current.unlockAudio).toBe("function");
+
+      let speakPromise!: Promise<void>;
+      act(() => {
+        speakPromise = result.current.speak(
+          "Quick fallback after slow server!",
+          30,
+          "annoyed",
+          "nanay",
+          "en"
+        );
+      });
+
+      expect(capturedSignal?.aborted).toBe(false);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+        await speakPromise;
+      });
+
+      expect(capturedSignal?.aborted).toBe(true);
+      expect(speakMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not cancel active playback on parent re-renders and chunks long Web Speech fallback text", async () => {
+    const utterances: FakeUtterance[] = [];
+    speakMock.mockImplementation((u: FakeUtterance) => {
+      utterances.push(u);
+      u.onstart?.();
+    });
+
+    const longText =
+      "Mitochondria generate most of the cell's supply of adenosine triphosphate through oxidative phosphorylation. " +
+      "They also regulate metabolic signaling, calcium storage, and programmed cell death across eukaryotic organisms. " +
+      "Review the inner membrane cristae carefully before your next biology exam!";
+
+    const { result, rerender } = renderHook(() => useBuddyVoice());
+    await act(async () => {
+      await result.current.speak(longText, 50, "stressed", "pip", "en");
+    });
+
+    expect(utterances.length).toBeGreaterThan(1);
+    expect(result.current.isSpeaking).toBe(true);
+
+    const cancelCountBeforeRerender = cancelMock.mock.calls.length;
+    rerender();
+    expect(cancelMock.mock.calls.length).toBe(cancelCountBeforeRerender);
+    expect(result.current.isSpeaking).toBe(true);
+
+    // Complete all chunks -> isSpeaking becomes false only on the final chunk
+    act(() => {
+      utterances[0].onend?.();
+    });
+    expect(result.current.isSpeaking).toBe(true);
+
+    act(() => {
+      utterances[utterances.length - 1].onend?.();
+    });
+    expect(result.current.isSpeaking).toBe(false);
+  });
 });

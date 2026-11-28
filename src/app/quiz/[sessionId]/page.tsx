@@ -137,6 +137,8 @@ export default function QuizPage() {
   }, []);
 
   const { speak, stop, isSpeaking, muted, toggleMute } = useBuddyVoice();
+  const stopVoiceRef = useRef(stop);
+  stopVoiceRef.current = stop;
 
   const loadSession = useCallback(async () => {
     setLoading(true);
@@ -170,8 +172,13 @@ export default function QuizPage() {
 
   useEffect(() => {
     void loadSession();
-    return () => stop();
-  }, [loadSession, stop]);
+  }, [loadSession]);
+
+  useEffect(() => {
+    return () => {
+      stopVoiceRef.current();
+    };
+  }, []);
 
   useEffect(() => {
     if (!feedback || !isPhoneViewport()) return;
@@ -186,6 +193,7 @@ export default function QuizPage() {
       return;
     }
 
+    unlockBuddyAudio();
     submitLockRef.current = true;
     setPendingIndex(optionIndex);
     setSubmitting(true);
@@ -301,7 +309,10 @@ export default function QuizPage() {
       setFeedback(null);
       setPendingIndex(null);
       if (isPhoneViewport()) {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          document.documentElement.scrollTop = 0;
+        });
       }
       return;
     }
@@ -309,7 +320,10 @@ export default function QuizPage() {
     setFeedback(null);
     setPendingIndex(null);
     if (isPhoneViewport()) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        document.documentElement.scrollTop = 0;
+      });
     }
   }
 

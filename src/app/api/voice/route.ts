@@ -23,9 +23,9 @@ const EDGE_PITCH_OFFSET: Record<BuddyCharacter, string> = {
   pip: "+0%",
 };
 
-const EDGE_CONNECT_TIMEOUT_MS = 4500;
-const EDGE_SYNTH_TIMEOUT_MS = 6500;
-const GOOGLE_TTS_TIMEOUT_MS = 8000;
+const EDGE_CONNECT_TIMEOUT_MS = 3000;
+const EDGE_SYNTH_TIMEOUT_MS = 4500;
+const GOOGLE_TTS_TIMEOUT_MS = 4500;
 
 const voiceSchema = z.object({
   text: z.string().trim().min(1).max(1000),

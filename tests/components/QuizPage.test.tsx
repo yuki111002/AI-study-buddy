@@ -82,8 +82,10 @@ describe("QuizPage fast feedback & instant next question", () => {
     const madridBtn = await screen.findByRole("button", { name: /Madrid/i });
     const ghentBtn = screen.getByRole("button", { name: /Ghent/i });
 
-    // Click wrong answer (Madrid) — should highlight immediately while in flight
+    // Click wrong answer (Madrid) — unlocks mobile audio synchronously and highlights immediately while in flight
+    unlockAudioMock.mockClear();
     fireEvent.click(madridBtn);
+    expect(unlockAudioMock).toHaveBeenCalledTimes(1);
     expect(madridBtn).toHaveAttribute("data-state", "checking");
     expect(screen.getByText(/Pip is checking your answer/i)).toBeInTheDocument();
 
@@ -420,8 +422,18 @@ describe("QuizPage fast feedback & instant next question", () => {
       });
     });
 
+    const rafSpy = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((cb) => {
+        cb(0);
+        return 1;
+      });
+    document.documentElement.scrollTop = 420;
+
     fireEvent.click(screen.getByRole("button", { name: /Next Question/i }));
+    expect(rafSpy).toHaveBeenCalled();
     expect(scrollToMock).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+    expect(document.documentElement.scrollTop).toBe(0);
     unmount();
 
     // 2. Tablet / desktop viewport (>=768px) -> NO auto-scroll

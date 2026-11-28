@@ -10,6 +10,9 @@ import {
 
 const SILENT_WAV_DATA_URI =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+const VOICE_FETCH_TIMEOUT_MS = 5000;
+const SPEECH_CHUNK_MAX_CHARS = 180;
+const SPEECH_KEEP_ALIVE_MS = 10000;
 
 // Module-level Audio element reused across client-side route transitions so iOS Safari keeps user-gesture unlock
 let sharedAudio: HTMLAudioElement | null = null;
@@ -34,8 +37,10 @@ export function unlockBuddyAudio(): void {
       if (playResult && typeof playResult.then === "function") {
         void playResult
           .then(() => {
-            audio.pause();
-            audio.currentTime = 0;
+            if (audio.src === SILENT_WAV_DATA_URI) {
+              audio.pause();
+              audio.currentTime = 0;
+            }
             audio.muted = false;
           })
           .catch(() => {
@@ -61,6 +66,58 @@ export function unlockBuddyAudio(): void {
   }
 }
 
+function splitSpeechChunks(text: string, maxLen = SPEECH_CHUNK_MAX_CHARS): string[] {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  if (trimmed.length <= maxLen) return [trimmed];
+
+  const sentences = trimmed.split(/(?<=[.!?])\s+/);
+  const chunks: string[] = [];
+  let current = "";
+
+  const pushOversized = (segment: string) => {
+    let remaining = segment.trim();
+    while (remaining.length > maxLen) {
+      const cutAt = remaining.lastIndexOf(" ", maxLen);
+      const splitIdx = cutAt > 0 ? cutAt : maxLen;
+      chunks.push(remaining.slice(0, splitIdx).trim());
+      remaining = remaining.slice(splitIdx).trim();
+    }
+    if (remaining) {
+      current = remaining;
+    }
+  };
+
+  for (const sentence of sentences) {
+    if (!sentence) continue;
+    if (!current) {
+      if (sentence.length <= maxLen) {
+        current = sentence;
+      } else {
+        pushOversized(sentence);
+      }
+      continue;
+    }
+
+    if (current.length + 1 + sentence.length <= maxLen) {
+      current = `${current} ${sentence}`;
+    } else {
+      chunks.push(current);
+      current = "";
+      if (sentence.length <= maxLen) {
+        current = sentence;
+      } else {
+        pushOversized(sentence);
+      }
+    }
+  }
+
+  if (current) {
+    chunks.push(current);
+  }
+  return chunks;
+}
+
 function isNotAllowedError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   return (
@@ -78,6 +135,7 @@ export interface UseBuddyVoiceReturn {
     buddyLanguage?: BuddyLanguage
   ) => Promise<void>;
   stop: () => void;
+  unlockAudio: () => void;
   isSpeaking: boolean;
   muted: boolean;
   toggleMute: () => void;
@@ -92,6 +150,9 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
   const mutedRef = useRef(false);
   const requestIdRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const fetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keepAliveRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const utterancesRef = useRef<SpeechSynthesisUtterance[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
 
@@ -100,8 +161,21 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
     typeof window.speechSynthesis !== "undefined" &&
     typeof SpeechSynthesisUtterance !== "undefined";
 
+  const clearTimers = useCallback(() => {
+    if (fetchTimeoutRef.current !== null) {
+      clearTimeout(fetchTimeoutRef.current);
+      fetchTimeoutRef.current = null;
+    }
+    if (keepAliveRef.current !== null) {
+      clearInterval(keepAliveRef.current);
+      keepAliveRef.current = null;
+    }
+  }, []);
+
   const stop = useCallback(() => {
     requestIdRef.current += 1;
+    clearTimers();
+    utterancesRef.current = [];
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -119,13 +193,16 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
     }
     setIsSpeaking(false);
     setAutoplayBlocked(false);
-  }, []);
+  }, [clearTimers]);
+
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
 
   useEffect(() => {
     return () => {
-      stop();
+      stopRef.current();
     };
-  }, [stop]);
+  }, []);
 
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -159,6 +236,10 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
 
       // Try server-side TTS (Google TTS for tl, Edge Neural TTS for en); seamlessly fall back to Web Speech API
       try {
+        fetchTimeoutRef.current = setTimeout(() => {
+          controller.abort();
+        }, VOICE_FETCH_TIMEOUT_MS);
+
         const res = await fetch("/api/voice", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -182,6 +263,10 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
           audio
         ) {
           const blob = await res.blob();
+          if (fetchTimeoutRef.current !== null) {
+            clearTimeout(fetchTimeoutRef.current);
+            fetchTimeoutRef.current = null;
+          }
           if (mutedRef.current || requestIdRef.current !== currentId) return;
 
           const url = URL.createObjectURL(blob);
@@ -223,6 +308,11 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
           setAutoplayBlocked(true);
         }
         // Fall through to browser Web Speech API unless canceled/muted
+      } finally {
+        if (fetchTimeoutRef.current !== null) {
+          clearTimeout(fetchTimeoutRef.current);
+          fetchTimeoutRef.current = null;
+        }
       }
 
       if (mutedRef.current || requestIdRef.current !== currentId) return;
@@ -235,24 +325,55 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
         return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = buddyLanguage === "tl" ? "fil-PH" : "en-US";
-      utterance.pitch = profile.pitch;
-      utterance.rate = clampedRate;
-      utterance.onstart = () => {
-        setAutoplayBlocked(false);
-        setIsSpeaking(true);
-      };
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utterance);
+      const chunks = splitSpeechChunks(text);
+      if (chunks.length === 0) return;
+
+      window.speechSynthesis.resume?.();
+      const utterances = chunks.map((chunk, index) => {
+        const utterance = new SpeechSynthesisUtterance(chunk);
+        utterance.lang = buddyLanguage === "tl" ? "fil-PH" : "en-US";
+        utterance.pitch = profile.pitch;
+        utterance.rate = clampedRate;
+        utterance.onstart = () => {
+          if (requestIdRef.current !== currentId) return;
+          setAutoplayBlocked(false);
+          setIsSpeaking(true);
+        };
+        utterance.onend = () => {
+          if (requestIdRef.current !== currentId) return;
+          if (index === chunks.length - 1) {
+            clearTimers();
+            utterancesRef.current = [];
+            setIsSpeaking(false);
+          }
+        };
+        utterance.onerror = () => {
+          if (requestIdRef.current !== currentId) return;
+          clearTimers();
+          utterancesRef.current = [];
+          setIsSpeaking(false);
+        };
+        return utterance;
+      });
+
+      utterancesRef.current = utterances;
+      keepAliveRef.current = setInterval(() => {
+        if (window.speechSynthesis?.speaking) {
+          window.speechSynthesis.resume?.();
+        }
+      }, SPEECH_KEEP_ALIVE_MS);
+
+      for (const utterance of utterances) {
+        window.speechSynthesis.speak(utterance);
+      }
     },
-    [stop]
+    [clearTimers, stop]
   );
 
   return {
     speak,
     stop,
+    unlockAudio: unlockBuddyAudio,
     isSpeaking,
     muted,
     toggleMute,
