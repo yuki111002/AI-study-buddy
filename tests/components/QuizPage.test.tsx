@@ -470,4 +470,50 @@ describe("QuizPage fast feedback & instant next question", () => {
     fireEvent.click(screen.getByRole("button", { name: /Next Question/i }));
     expect(scrollToMock).not.toHaveBeenCalled();
   });
+
+  it("renders a neutral circular shimmer skeleton instead of Pip while quiz session is loading, then reveals the loaded buddy", async () => {
+    let resolveQuiz!: (res: Response) => void;
+    const quizPromise = new Promise<Response>((resolve) => {
+      resolveQuiz = resolve;
+    });
+
+    vi.spyOn(globalThis, "fetch").mockReturnValueOnce(quizPromise);
+
+    render(<QuizPage />);
+
+    // While loading, Pip's SVG must NOT be shown; a neutral circular shimmer skeleton + speech bubble lines must render
+    expect(screen.queryByTestId("corner-buddy-svg")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("corner-buddy-image")).not.toBeInTheDocument();
+
+    const buddyLoadingAside = screen.getByLabelText("Loading study buddy");
+    const buddySkeletons = buddyLoadingAside.querySelectorAll(
+      '[data-testid="skeleton"]'
+    );
+    expect(buddySkeletons.length).toBeGreaterThanOrEqual(3);
+
+    const avatarSkeleton = Array.from(buddySkeletons).find((el) =>
+      el.className.includes("rounded-full") &&
+      el.className.includes("h-[108px]") &&
+      el.className.includes("w-[108px]")
+    );
+    expect(avatarSkeleton).toBeTruthy();
+    expect(avatarSkeleton?.className).toContain("skeleton-shimmer");
+    expect(avatarSkeleton?.className).not.toContain("rounded-xl");
+
+    // Once session loads with Nanay, skeleton disappears and Nanay renders directly without flashing Pip
+    resolveQuiz(
+      new Response(
+        JSON.stringify({
+          ...INITIAL_QUIZ_RESPONSE,
+          buddyCharacter: "nanay",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const nanayImg = await screen.findByTestId("corner-buddy-image");
+    expect(nanayImg).toHaveAttribute("data-character", "nanay");
+    expect(screen.queryByLabelText("Loading study buddy")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("corner-buddy-svg")).not.toBeInTheDocument();
+  });
 });

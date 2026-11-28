@@ -671,17 +671,40 @@ export default function QuizPage() {
 
           {/* Below question card on mobile, right companion column on lg+ desktop */}
           <div ref={buddySectionRef} className="mt-6 lg:mt-0 lg:min-w-0">
-            <CornerBuddy
-              mood={visualMood}
-              isSpeaking={isSpeaking}
-              dialogue={dialogue}
-              frustrationScore={frustrationScore}
-              muted={muted}
-              onToggleMute={toggleMute}
-              variant="sidebar"
-              character={buddyCharacter}
-              buddyMode={buddyMode}
-            />
+            {quiz ? (
+              <CornerBuddy
+                mood={visualMood}
+                isSpeaking={isSpeaking}
+                dialogue={dialogue}
+                frustrationScore={frustrationScore}
+                muted={muted}
+                onToggleMute={toggleMute}
+                variant="sidebar"
+                character={buddyCharacter}
+                buddyMode={buddyMode}
+              />
+            ) : loading ? (
+              <aside
+                aria-label="Loading study buddy"
+                className="relative flex w-full flex-col items-stretch gap-2 lg:sticky lg:top-24 lg:flex-col-reverse lg:items-center lg:gap-5 lg:rounded-[12px] lg:border lg:border-border lg:bg-card lg:p-6"
+              >
+                <div className="w-full rounded-2xl border-2 border-border bg-card p-3.5 shadow-lg lg:border lg:bg-background/80 lg:p-4 lg:shadow-xs">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <Skeleton className="h-5 w-24 rounded-full" />
+                    <div className="flex items-center gap-1.5">
+                      <Skeleton className="h-11 w-11 rounded-xl" />
+                      <Skeleton className="h-11 w-11 rounded-xl" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-5/6" />
+                  </div>
+                </div>
+
+                <Skeleton className="h-[108px] w-[108px] shrink-0 self-end rounded-full lg:h-[176px] lg:w-[176px] lg:self-center" />
+              </aside>
+            ) : null}
           </div>
         </div>
       </main>
