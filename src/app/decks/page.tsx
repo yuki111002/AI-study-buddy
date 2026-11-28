@@ -116,7 +116,7 @@ export default function DecksPage() {
         {actionError && (
           <div
             role="alert"
-            className="mt-6 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
+            className="mt-6 break-words [overflow-wrap:anywhere] rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
           >
             {actionError}
           </div>
@@ -145,9 +145,9 @@ export default function DecksPage() {
         {error && !loading && (
           <div
             role="alert"
-            className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-sm font-semibold text-destructive"
+            className="mt-8 flex flex-wrap items-center justify-between gap-4 break-words [overflow-wrap:anywhere] rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-sm font-semibold text-destructive"
           >
-            <span>{error}</span>
+            <span className="min-w-0 flex-1">{error}</span>
             <button
               type="button"
               onClick={() => void loadDecks()}

@@ -79,7 +79,7 @@ describe("server-side AI service", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const calledUrl = String(fetchMock.mock.calls[0][0]);
     expect(calledUrl).toContain("generativelanguage.googleapis.com");
-    expect(calledUrl).toContain("models/gemini-3-flash-preview:generateContent");
+    expect(calledUrl).toContain("models/gemini-3.5-flash-lite:generateContent");
   });
 
   it("caps sourceText sent to AI at 8,000 characters for fast generation", async () => {
@@ -141,8 +141,128 @@ describe("server-side AI service", () => {
 
     expect(questions).toHaveLength(10);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[0][0])).toContain("gemini-3-flash-preview");
-    expect(String(fetchMock.mock.calls[1][0])).not.toContain("gemini-3-flash-preview");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("gemini-3.5-flash-lite");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("gemini-3.1-flash-lite");
+  });
+
+  it("falls back through Gemini backup models on 429 and 5xx errors", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 429,
+              message:
+                "Quota exceeded for https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite",
+            },
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: 500, message: "Internal error" } }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: JSON.stringify(makeValidTenQuestions()) }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    const questions = await generateQuizQuestions({
+      topic: "Cell Biology",
+      sourceText: "Mitochondria make ATP.",
+    });
+
+    expect(questions).toHaveLength(10);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("gemini-3.5-flash-lite");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("gemini-3.1-flash-lite");
+    expect(String(fetchMock.mock.calls[2][0])).toContain("gemini-3.8-flash");
+  });
+
+  it("falls back to Groq when all Gemini models hit 429 and GROQ_API_KEY is set", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    process.env.GROQ_API_KEY = "test-groq-key";
+    const rateLimitRes = () =>
+      new Response(
+        JSON.stringify({ error: { code: 429, message: "Quota exceeded" } }),
+        { status: 429, headers: { "Content-Type": "application/json" } }
+      );
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(rateLimitRes())
+      .mockResolvedValueOnce(rateLimitRes())
+      .mockResolvedValueOnce(rateLimitRes())
+      .mockResolvedValueOnce(rateLimitRes())
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({ questions: makeValidTenQuestions() }),
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    const questions = await generateQuizQuestions({
+      topic: "Networking",
+      sourceText: "TCP is reliable; UDP is fast.",
+    });
+
+    expect(questions).toHaveLength(10);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(String(fetchMock.mock.calls[3][0])).toContain("gemini-3.6-flash");
+    expect(String(fetchMock.mock.calls[4][0])).toContain("api.groq.com");
+  });
+
+  it("throws a clean user-friendly rate limit message without raw Google URLs when all models hit 429", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 429,
+            message:
+              "You exceeded your current quota. See https://generativelanguage.googleapis.com/quota for details.",
+          },
+        }),
+        { status: 429, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    let thrown: Error | null = null;
+    try {
+      await generateQuizQuestions({
+        topic: "History",
+        sourceText: "Notes here.",
+      });
+    } catch (err) {
+      thrown = err as Error;
+    }
+
+    expect(thrown).not.toBeNull();
+    expect(thrown?.message).toMatch(/rate limit/i);
+    expect(thrown?.message).not.toContain("generativelanguage.googleapis.com");
   });
 
   it("surfaces upstream Gemini error message when request fails", async () => {

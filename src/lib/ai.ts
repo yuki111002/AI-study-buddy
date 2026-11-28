@@ -51,10 +51,14 @@ export function parseQuizQuestionsJson(raw: string): GeneratedQuestion[] {
 }
 
 const DEFAULT_GEMINI_MODELS = [
-  "gemini-3-flash-preview",
-  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
   "gemini-3.8-flash",
+  "gemini-3.6-flash",
 ] as const;
+
+const RATE_LIMIT_ERROR_MESSAGE =
+  "AI rate limit reached for now. Please try again in a moment.";
 
 // shortcut: 2400ms timeout falls back to varied mood-aware explanations if the LLM lags; raise if streaming is added
 const REACTION_TIMEOUT_MS = 2400;
@@ -68,7 +72,10 @@ interface CallAiOptions {
 async function extractUpstreamError(res: Response): Promise<string> {
   try {
     const data = (await res.json()) as { error?: { message?: string } };
-    const message = data?.error?.message?.trim();
+    const message = data?.error?.message
+      ?.replace(/https?:\/\/\S+/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
     return message ? `: ${message}` : "";
   } catch {
     return "";
@@ -88,38 +95,59 @@ async function callAiJson(
     ? AbortSignal.timeout(options.timeoutMs)
     : undefined;
 
+  let lastGeminiError = "Gemini API request failed.";
+  let sawGeminiRateLimit = false;
+
   if (geminiKey) {
     const configuredModel = process.env.GEMINI_MODEL?.trim();
     const models = configuredModel ? [configuredModel] : [...DEFAULT_GEMINI_MODELS];
-    let lastError = "Gemini API request failed.";
 
     for (let i = 0; i < models.length; i++) {
       const model = models[i];
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature,
-            ...(maxOutputTokens ? { maxOutputTokens } : {}),
-          },
-        }),
-      });
+
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature,
+              ...(maxOutputTokens ? { maxOutputTokens } : {}),
+            },
+          }),
+        });
+      } catch (err) {
+        lastGeminiError =
+          err instanceof Error ? err.message : "Gemini API request failed.";
+        if (i < models.length - 1) {
+          continue;
+        }
+        break;
+      }
 
       if (!res.ok) {
-        const detail = await extractUpstreamError(res);
-        lastError = `Gemini API failed with status ${res.status}${detail}`;
+        const isRateLimit = res.status === 429;
+        if (isRateLimit) {
+          sawGeminiRateLimit = true;
+          lastGeminiError = RATE_LIMIT_ERROR_MESSAGE;
+        } else {
+          const detail = await extractUpstreamError(res);
+          lastGeminiError = `Gemini API failed with status ${res.status}${detail}`;
+        }
+
         const canRetryWithFallback =
-          i < models.length - 1 && (res.status === 404 || res.status === 503);
+          i < models.length - 1 &&
+          (isRateLimit || res.status === 404 || res.status >= 500);
         if (canRetryWithFallback) {
           continue;
         }
-        throw new Error(lastError);
+        break;
       }
 
       const data = (await res.json()) as {
@@ -132,12 +160,20 @@ async function callAiJson(
         parts.find((p) => !p.thought && typeof p.text === "string")?.text ??
         parts[0]?.text;
       if (!text) {
-        throw new Error("Gemini API returned an empty response.");
+        lastGeminiError = "Gemini API returned an empty response.";
+        if (i < models.length - 1) {
+          continue;
+        }
+        break;
       }
       return text;
     }
 
-    throw new Error(lastError);
+    if (!groqKey) {
+      throw new Error(
+        sawGeminiRateLimit ? RATE_LIMIT_ERROR_MESSAGE : lastGeminiError
+      );
+    }
   }
 
   if (groqKey) {
@@ -162,6 +198,9 @@ async function callAiJson(
     });
 
     if (!res.ok) {
+      if (res.status === 429) {
+        throw new Error(RATE_LIMIT_ERROR_MESSAGE);
+      }
       throw new Error(`Groq API failed with status ${res.status}`);
     }
     const data = (await res.json()) as {

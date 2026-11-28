@@ -213,7 +213,7 @@ export default function DashboardPage() {
                 {actionError && (
                   <div
                     role="alert"
-                    className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-semibold text-destructive"
+                    className="mb-3 break-words [overflow-wrap:anywhere] rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-semibold text-destructive"
                   >
                     {actionError}
                   </div>

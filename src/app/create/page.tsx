@@ -133,7 +133,7 @@ function CreateQuizContent() {
           {error && (
             <div
               role="alert"
-              className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
+              className="mt-5 break-words [overflow-wrap:anywhere] rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
             >
               {error}
             </div>
