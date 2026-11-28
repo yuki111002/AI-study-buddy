@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getRequestUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { extractStudyText, type UploadedNoteFile } from "@/lib/note-parser";
+import {
+  MAX_UPLOAD_BYTES,
+  extractStudyText,
+  type UploadedNoteFile,
+} from "@/lib/note-parser";
 import { generateQuizQuestions } from "@/lib/ai";
 import { QUIZ_QUESTION_COUNT } from "@/lib/frustration";
 
@@ -24,6 +28,12 @@ export async function POST(request: Request) {
       const uploaded = formData.get("file");
       if (uploaded && typeof uploaded === "object" && "arrayBuffer" in uploaded) {
         const webFile = uploaded as File;
+        if (webFile.size > MAX_UPLOAD_BYTES) {
+          return NextResponse.json(
+            { error: "Uploaded file exceeds the 4 MB size limit." },
+            { status: 400 }
+          );
+        }
         if (webFile.size > 0) {
           file = {
             name: webFile.name || "notes.txt",

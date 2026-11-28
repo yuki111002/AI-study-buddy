@@ -98,4 +98,47 @@ describe("useBuddyVoice hook", () => {
       })
     ).resolves.not.toThrow();
   });
+
+  it("does not speak after mute or stop is triggered while /api/voice fetch is in flight", async () => {
+    let resolveFetch!: (value: Response) => void;
+    vi.spyOn(globalThis, "fetch").mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const { result } = renderHook(() => useBuddyVoice());
+    let speakPromise!: Promise<void>;
+    act(() => {
+      speakPromise = result.current.speak("Stale line", 60, "frustrated");
+    });
+
+    // User toggles mute while fetch is still pending
+    act(() => {
+      result.current.toggleMute();
+    });
+
+    await act(async () => {
+      resolveFetch(
+        new Response(JSON.stringify({ fallback: "speechSynthesis" }), {
+          status: 501,
+        })
+      );
+      await speakPromise;
+    });
+
+    expect(speakMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back cleanly to speechSynthesis when /api/voice fetch rejects", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("offline"));
+
+    const { result } = renderHook(() => useBuddyVoice());
+    await act(async () => {
+      await result.current.speak("Offline fallback", 40, "stressed");
+    });
+
+    expect(speakMock).toHaveBeenCalledTimes(1);
+  });
 });

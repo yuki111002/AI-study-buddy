@@ -80,7 +80,11 @@ export function parseCookieValue(
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     if (key === name) {
-      return decodeURIComponent(part.slice(idx + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return null;
+      }
     }
   }
   return null;

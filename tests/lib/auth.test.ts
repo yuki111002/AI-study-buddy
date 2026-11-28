@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { SignJWT } from "jose";
 import {
   SESSION_COOKIE_NAME,
+  getRequestUser,
   hashPassword,
+  parseCookieValue,
   signSessionToken,
   verifyPassword,
   verifySessionToken,
@@ -42,5 +45,49 @@ describe("auth helpers", () => {
     expect(await verifySessionToken("")).toBeNull();
     expect(await verifySessionToken("not-a-jwt")).toBeNull();
     expect(await verifySessionToken(tampered)).toBeNull();
+  });
+
+  it("rejects wrong-secret, expired, and unsigned (alg: none) tokens", async () => {
+    const wrongSecret = await new SignJWT({
+      userId: "u1",
+      email: "a@b.com",
+      name: "A",
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode("completely-different-secret-key-1234"));
+
+    const expired = await new SignJWT({
+      userId: "u1",
+      email: "a@b.com",
+      name: "A",
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setExpirationTime(Math.floor(Date.now() / 1000) - 60)
+      .sign(
+        new TextEncoder().encode("dev-only-study-buddy-jwt-secret-change-me")
+      );
+
+    const unsignedHeader = Buffer.from(
+      JSON.stringify({ alg: "none", typ: "JWT" })
+    ).toString("base64url");
+    const unsignedPayload = Buffer.from(
+      JSON.stringify({ userId: "u1", email: "a@b.com", name: "A" })
+    ).toString("base64url");
+    const unsigned = `${unsignedHeader}.${unsignedPayload}.`;
+
+    expect(await verifySessionToken(wrongSecret)).toBeNull();
+    expect(await verifySessionToken(expired)).toBeNull();
+    expect(await verifySessionToken(unsigned)).toBeNull();
+  });
+
+  it("returns null instead of throwing URIError on malformed cookie encoding", async () => {
+    expect(parseCookieValue(`${SESSION_COOKIE_NAME}=%ZZbad`, SESSION_COOKIE_NAME)).toBeNull();
+    const user = await getRequestUser(
+      new Request("http://localhost/api/auth/me", {
+        headers: { cookie: `${SESSION_COOKIE_NAME}=%E0%A4%A` },
+      })
+    );
+    expect(user).toBeNull();
   });
 });

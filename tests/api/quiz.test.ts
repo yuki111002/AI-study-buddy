@@ -144,6 +144,29 @@ const { mockGenerateQuizQuestions, mockGenerateBuddyReaction, store, prismaMock 
             return updated;
           }
         ),
+        updateMany: vi.fn(
+          async ({
+            where,
+            data,
+          }: {
+            where: { id: string; status?: string; currentIndex?: number };
+            data: Record<string, unknown>;
+          }) => {
+            const session = store.sessions.get(where.id);
+            if (!session) return { count: 0 };
+            if (where.status !== undefined && session.status !== where.status) {
+              return { count: 0 };
+            }
+            if (
+              where.currentIndex !== undefined &&
+              session.currentIndex !== where.currentIndex
+            ) {
+              return { count: 0 };
+            }
+            store.sessions.set(where.id, { ...session, ...data });
+            return { count: 1 };
+          }
+        ),
       },
       questionAttempt: {
         create: vi.fn(
@@ -161,6 +184,18 @@ const { mockGenerateQuizQuestions, mockGenerateBuddyReaction, store, prismaMock 
               explanation: string;
             };
           }) => {
+            if (
+              store.attempts.some(
+                (a) =>
+                  a.sessionId === data.sessionId &&
+                  a.questionId === data.questionId
+              )
+            ) {
+              const err = Object.assign(new Error("Unique constraint failed"), {
+                code: "P2002",
+              });
+              throw err;
+            }
             const attempt = {
               id: `att_${store.attempts.length + 1}`,
               createdAt: new Date(),
@@ -412,5 +447,132 @@ describe("quiz lifecycle API routes", () => {
     expect(results.peakFrustration).toBe(20);
     expect(results.attempts).toHaveLength(10);
     expect(results.closingReaction.line.length).toBeGreaterThan(5);
+  });
+
+  it("enforces 401 unauth, wrong-step 400, cross-user 404 on answer/results, oversized file 400, and concurrent double-submit 409", async () => {
+    const ownerCookie = await authCookie("user_1");
+    const otherCookie = await authCookie("user_2");
+
+    // Unauthenticated requests
+    expect(
+      (
+        await generatePost(
+          new Request("http://localhost/api/quiz/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ topic: "Bio", notes: "Notes" }),
+          })
+        )
+      ).status
+    ).toBe(401);
+
+    // Oversized file upload (>4 MB) rejected with 400
+    const bigForm = new FormData();
+    bigForm.set("topic", "Big File");
+    bigForm.set(
+      "file",
+      new File([new Uint8Array(4 * 1024 * 1024 + 10)], "big.txt", {
+        type: "text/plain",
+      })
+    );
+    expect(
+      (
+        await generatePost(
+          new Request("http://localhost/api/quiz/generate", {
+            method: "POST",
+            headers: { cookie: ownerCookie },
+            body: bigForm,
+          })
+        )
+      ).status
+    ).toBe(400);
+
+    // Create a valid session
+    mockGenerateQuizQuestions.mockResolvedValueOnce(makeTenGeneratedQuestions());
+    await generatePost(
+      new Request("http://localhost/api/quiz/generate", {
+        method: "POST",
+        headers: { cookie: ownerCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: "Bio", notes: "Mitochondria make ATP." }),
+      })
+    );
+
+    // Cross-user 404 on answer and results
+    expect(
+      (
+        await answerPost(
+          new Request("http://localhost/api/quiz/sess_1/answer", {
+            method: "POST",
+            headers: { cookie: otherCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              questionId: store.questions[0].id,
+              selectedIndex: 1,
+            }),
+          }),
+          { params: Promise.resolve({ sessionId: "sess_1" }) }
+        )
+      ).status
+    ).toBe(404);
+
+    expect(
+      (
+        await resultsGet(
+          new Request("http://localhost/api/quiz/sess_1/results", {
+            headers: { cookie: otherCookie },
+          }),
+          { params: Promise.resolve({ sessionId: "sess_1" }) }
+        )
+      ).status
+    ).toBe(404);
+
+    // Wrong-step questionId (Q2 before Q1) -> 400
+    expect(
+      (
+        await answerPost(
+          new Request("http://localhost/api/quiz/sess_1/answer", {
+            method: "POST",
+            headers: { cookie: ownerCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              questionId: store.questions[1].id,
+              selectedIndex: 1,
+            }),
+          }),
+          { params: Promise.resolve({ sessionId: "sess_1" }) }
+        )
+      ).status
+    ).toBe(400);
+
+    // Concurrent double-submit on Q1 -> one 200, one 409 (not 500!)
+    mockGenerateBuddyReaction.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 15));
+      return { buddyLine: "Nice!", explanation: "Beta is right." };
+    });
+
+    const [r1, r2] = await Promise.all([
+      answerPost(
+        new Request("http://localhost/api/quiz/sess_1/answer", {
+          method: "POST",
+          headers: { cookie: ownerCookie, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            questionId: store.questions[0].id,
+            selectedIndex: 1,
+          }),
+        }),
+        { params: Promise.resolve({ sessionId: "sess_1" }) }
+      ),
+      answerPost(
+        new Request("http://localhost/api/quiz/sess_1/answer", {
+          method: "POST",
+          headers: { cookie: ownerCookie, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            questionId: store.questions[0].id,
+            selectedIndex: 1,
+          }),
+        }),
+        { params: Promise.resolve({ sessionId: "sess_1" }) }
+      ),
+    ]);
+    const statuses = [r1.status, r2.status].sort();
+    expect(statuses).toEqual([200, 409]);
   });
 });

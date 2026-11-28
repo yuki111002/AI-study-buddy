@@ -32,13 +32,14 @@ describe("in-memory note parser", () => {
     expect(text).toContain("Mitochondria");
   });
 
-  it("rejects files larger than 5 MB", async () => {
+  it("rejects files larger than 4 MB (Vercel serverless safe limit)", async () => {
+    expect(MAX_UPLOAD_BYTES).toBe(4 * 1024 * 1024);
     const oversized = new Uint8Array(MAX_UPLOAD_BYTES + 1);
     await expect(
       extractStudyText({
         file: { name: "huge.txt", bytes: oversized, type: "text/plain" },
       })
-    ).rejects.toThrow(/5 MB/i);
+    ).rejects.toThrow(/4 MB/i);
   });
 
   it("rejects unsupported file extensions", async () => {

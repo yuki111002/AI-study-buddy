@@ -9,7 +9,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [decks, sessions] = await Promise.all([
+  const [decks, recentSessions, completedSessions] = await Promise.all([
     prisma.studyDeck.findMany({
       where: { userId: user.userId },
       orderBy: { createdAt: "desc" },
@@ -26,14 +26,17 @@ export async function GET(request: Request) {
         deck: { select: { title: true } },
       },
     }),
+    prisma.quizSession.findMany({
+      where: { userId: user.userId, status: "completed" },
+      select: { score: true, peakFrustration: true },
+    }),
   ]);
 
-  const completed = sessions.filter((s) => s.status === "completed");
-  const quizzesCompleted = completed.length;
+  const quizzesCompleted = completedSessions.length;
   const averageScore =
     quizzesCompleted > 0
       ? Math.round(
-          completed.reduce(
+          completedSessions.reduce(
             (sum, s) => sum + (s.score / QUIZ_QUESTION_COUNT) * 100,
             0
           ) / quizzesCompleted
@@ -41,7 +44,7 @@ export async function GET(request: Request) {
       : 0;
   const peakFrustrationSurvived =
     quizzesCompleted > 0
-      ? Math.max(...completed.map((s) => s.peakFrustration))
+      ? Math.max(...completedSessions.map((s) => s.peakFrustration))
       : 0;
 
   return NextResponse.json({
@@ -58,7 +61,7 @@ export async function GET(request: Request) {
       attemptCount: d._count.sessions,
       createdAt: d.createdAt,
     })),
-    recentSessions: sessions.map((s) => ({
+    recentSessions: recentSessions.map((s) => ({
       id: s.id,
       deckId: s.deckId,
       deckTitle: s.deck.title,

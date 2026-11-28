@@ -108,35 +108,63 @@ export async function POST(
     ? getClosingReaction(score, QUIZ_QUESTION_COUNT, peakFrustration)
     : null;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.questionAttempt.create({
-      data: {
-        sessionId: session.id,
-        questionId: currentQuestion.id,
-        selectedIndex: parsed.data.selectedIndex,
-        isCorrect,
-        frustrationAfter: frustrationScore,
-        moodAfter: moodState,
-        buddyLine: reaction.buddyLine,
-        explanation: reaction.explanation,
-      },
-    });
+  const CONFLICT_SENTINEL = "QUIZ_ANSWER_CONFLICT";
 
-    await tx.quizSession.update({
-      where: { id: session.id },
-      data: {
-        currentIndex: nextIndex,
-        frustrationScore,
-        peakFrustration,
-        moodState,
-        score,
-        wrongCount,
-        status: isCompleted ? "completed" : "in_progress",
-        closingReaction: closing ? closing.line : null,
-        completedAt: isCompleted ? new Date() : null,
-      },
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.questionAttempt.create({
+        data: {
+          sessionId: session.id,
+          questionId: currentQuestion.id,
+          selectedIndex: parsed.data.selectedIndex,
+          isCorrect,
+          frustrationAfter: frustrationScore,
+          moodAfter: moodState,
+          buddyLine: reaction.buddyLine,
+          explanation: reaction.explanation,
+        },
+      });
+
+      const updated = await tx.quizSession.updateMany({
+        where: {
+          id: session.id,
+          status: "in_progress",
+          currentIndex: session.currentIndex,
+        },
+        data: {
+          currentIndex: nextIndex,
+          frustrationScore,
+          peakFrustration,
+          moodState,
+          score,
+          wrongCount,
+          status: isCompleted ? "completed" : "in_progress",
+          closingReaction: closing ? closing.line : null,
+          completedAt: isCompleted ? new Date() : null,
+        },
+      });
+
+      if (updated.count !== 1) {
+        throw new Error(CONFLICT_SENTINEL);
+      }
     });
-  });
+  } catch (err) {
+    const isUniqueConflict =
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "P2002";
+    const isStateConflict =
+      err instanceof Error && err.message === CONFLICT_SENTINEL;
+
+    if (isUniqueConflict || isStateConflict) {
+      return NextResponse.json(
+        { error: "This question has already been answered." },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({
     isCorrect,

@@ -38,36 +38,41 @@ describe("GET /api/dashboard", () => {
         _count: { questions: 10, sessions: 2 },
       },
     ]);
-    mockFindSessions.mockResolvedValueOnce([
-      {
-        id: "sess_1",
-        deckId: "deck_1",
-        score: 8,
-        wrongCount: 2,
-        frustrationScore: 20,
-        peakFrustration: 40,
-        moodState: "annoyed",
-        status: "completed",
-        currentIndex: 10,
-        startedAt: new Date("2026-11-28T10:05:00Z"),
-        completedAt: new Date("2026-11-28T10:15:00Z"),
-        deck: { title: "Cell Biology" },
-      },
-      {
-        id: "sess_2",
-        deckId: "deck_1",
-        score: 6,
-        wrongCount: 4,
-        frustrationScore: 60,
-        peakFrustration: 80,
-        moodState: "frustrated",
-        status: "completed",
-        currentIndex: 10,
-        startedAt: new Date("2026-11-28T11:05:00Z"),
-        completedAt: new Date("2026-11-28T11:15:00Z"),
-        deck: { title: "Cell Biology" },
-      },
-    ]);
+    mockFindSessions
+      .mockResolvedValueOnce([
+        {
+          id: "sess_1",
+          deckId: "deck_1",
+          score: 8,
+          wrongCount: 2,
+          frustrationScore: 20,
+          peakFrustration: 40,
+          moodState: "annoyed",
+          status: "completed",
+          currentIndex: 10,
+          startedAt: new Date("2026-11-28T10:05:00Z"),
+          completedAt: new Date("2026-11-28T10:15:00Z"),
+          deck: { title: "Cell Biology" },
+        },
+        {
+          id: "sess_2",
+          deckId: "deck_1",
+          score: 6,
+          wrongCount: 4,
+          frustrationScore: 60,
+          peakFrustration: 80,
+          moodState: "frustrated",
+          status: "completed",
+          currentIndex: 10,
+          startedAt: new Date("2026-11-28T11:05:00Z"),
+          completedAt: new Date("2026-11-28T11:15:00Z"),
+          deck: { title: "Cell Biology" },
+        },
+      ])
+      .mockResolvedValueOnce([
+        { score: 8, peakFrustration: 40 },
+        { score: 6, peakFrustration: 80 },
+      ]);
 
     const res = await dashboardGet(
       new Request("http://localhost/api/dashboard", {
@@ -84,6 +89,12 @@ describe("GET /api/dashboard", () => {
     });
     expect(data.decks).toHaveLength(1);
     expect(data.recentSessions).toHaveLength(2);
+    // Verify completed stats are queried without the recentSessions take: 20 cap
+    expect(mockFindSessions).toHaveBeenCalledTimes(2);
+    expect(mockFindSessions.mock.calls[1][0]).toMatchObject({
+      where: { userId: "user_1", status: "completed" },
+    });
+    expect(mockFindSessions.mock.calls[1][0]).not.toHaveProperty("take");
   });
 
   it("returns zeroed stats for a new user with no completed quizzes", async () => {
@@ -93,7 +104,7 @@ describe("GET /api/dashboard", () => {
       name: "Newbie",
     });
     mockFindDecks.mockResolvedValueOnce([]);
-    mockFindSessions.mockResolvedValueOnce([]);
+    mockFindSessions.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
     const res = await dashboardGet(
       new Request("http://localhost/api/dashboard", {

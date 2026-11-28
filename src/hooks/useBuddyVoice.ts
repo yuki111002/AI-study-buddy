@@ -20,6 +20,8 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
+  const requestIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
 
@@ -29,6 +31,11 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
     typeof SpeechSynthesisUtterance !== "undefined";
 
   const stop = useCallback(() => {
+    requestIdRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -64,6 +71,9 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
     async (text: string, frustrationScore: number, mood: BuddyVisualMood) => {
       if (mutedRef.current || !text.trim()) return;
       stop();
+      const currentId = requestIdRef.current;
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       // Try optional server-side ElevenLabs TTS first; seamlessly fall back to Web Speech API
       try {
@@ -71,7 +81,10 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text, frustrationScore }),
+          signal: controller.signal,
         });
+
+        if (mutedRef.current || requestIdRef.current !== currentId) return;
 
         if (
           res.ok &&
@@ -79,6 +92,8 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
           typeof Audio !== "undefined"
         ) {
           const blob = await res.blob();
+          if (mutedRef.current || requestIdRef.current !== currentId) return;
+
           const url = URL.createObjectURL(blob);
           audioUrlRef.current = url;
           const audio = new Audio(url);
@@ -91,13 +106,21 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
               audioUrlRef.current = null;
             }
           };
-          audio.onerror = () => setIsSpeaking(false);
+          audio.onerror = () => {
+            setIsSpeaking(false);
+            if (audioUrlRef.current) {
+              URL.revokeObjectURL(audioUrlRef.current);
+              audioUrlRef.current = null;
+            }
+          };
           await audio.play();
           return;
         }
       } catch {
-        // Fall through to browser Web Speech API
+        // Fall through to browser Web Speech API unless canceled/muted
       }
+
+      if (mutedRef.current || requestIdRef.current !== currentId) return;
 
       if (
         typeof window === "undefined" ||

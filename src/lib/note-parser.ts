@@ -1,4 +1,5 @@
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+// Kept at 4 MB to stay safely under Vercel Serverless Functions' 4.5 MB request body limit
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB
 
 export interface UploadedNoteFile {
   name: string;
@@ -19,7 +20,7 @@ export async function extractStudyText(input: {
   if (input.file) {
     const { name, bytes } = input.file;
     if (bytes.byteLength > MAX_UPLOAD_BYTES) {
-      throw new Error("Uploaded file exceeds the 5 MB size limit.");
+      throw new Error("Uploaded file exceeds the 4 MB size limit.");
     }
 
     const lower = name.toLowerCase();

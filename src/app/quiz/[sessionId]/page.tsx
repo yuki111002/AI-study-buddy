@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -64,6 +64,7 @@ export default function QuizPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [visualMood, setVisualMood] = useState<BuddyVisualMood>("chill");
   const [dialogue, setDialogue] = useState(
@@ -103,8 +104,11 @@ export default function QuizPage() {
   }, [loadSession, stop]);
 
   async function handleSelectOption(optionIndex: number) {
-    if (!quiz?.currentQuestion || feedback || submitting) return;
+    if (!quiz?.currentQuestion || feedback || submitting || loading || submitLockRef.current) {
+      return;
+    }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -119,7 +123,7 @@ export default function QuizPage() {
           }),
         }
       );
-      const data = (await res.json()) as Partial<AnswerFeedback> & {
+      const data = (await res.json().catch(() => ({}))) as Partial<AnswerFeedback> & {
         error?: string;
       };
       if (!res.ok) {
@@ -170,18 +174,20 @@ export default function QuizPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not grade answer.");
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   }
 
   async function handleNext() {
+    if (loading) return;
     stop();
     if (feedback?.isCompleted) {
       router.push(`/results/${sessionId}`);
       return;
     }
-    setFeedback(null);
     await loadSession();
+    setFeedback(null);
   }
 
   const frustrationScore = quiz?.session.frustrationScore ?? 0;
@@ -284,10 +290,12 @@ export default function QuizPage() {
                     <button
                       key={idx}
                       type="button"
-                      disabled={Boolean(feedback) || submitting}
+                      disabled={Boolean(feedback) || submitting || loading}
                       onClick={() => void handleSelectOption(idx)}
                       className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left text-base font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                        !feedback && !submitting ? "cursor-pointer" : "cursor-default"
+                        !feedback && !submitting && !loading
+                          ? "cursor-pointer"
+                          : "cursor-default"
                       } ${buttonClasses}`}
                     >
                       <span className="flex items-center gap-3">
@@ -343,11 +351,21 @@ export default function QuizPage() {
                   </p>
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={() => void handleNext()}
-                    className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                    className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary shadow-sm transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60"
                   >
-                    {feedback.isCompleted ? "See Final Results" : "Next Question"}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    {loading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Loading next question...
+                      </>
+                    ) : (
+                      <>
+                        {feedback.isCompleted ? "See Final Results" : "Next Question"}
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </>
+                    )}
                   </button>
                 </div>
               )}

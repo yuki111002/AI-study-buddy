@@ -5,6 +5,8 @@ import { Suspense, useRef, useState } from "react";
 import { FileText, Loader2, Sparkles, Upload, X } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 
+const MAX_CLIENT_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (fits under Vercel's 4.5 MB request body limit)
+
 function CreateQuizContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -16,12 +18,37 @@ function CreateQuizContent() {
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
 
+  function handleFileChange(nextFile: File | null) {
+    setError(null);
+    if (!nextFile) {
+      setFile(null);
+      return;
+    }
+    const lower = nextFile.name.toLowerCase();
+    if (!lower.endsWith(".txt") && !lower.endsWith(".pdf")) {
+      setError("Only .txt or .pdf files are supported.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    if (nextFile.size > MAX_CLIENT_UPLOAD_BYTES) {
+      setError("File exceeds the 4 MB upload limit.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    setFile(nextFile);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
     if (!notes.trim() && !file) {
       setError("Paste study notes or attach a .txt/.pdf file to generate your quiz.");
+      return;
+    }
+
+    if (file && file.size > MAX_CLIENT_UPLOAD_BYTES) {
+      setError("File exceeds the 4 MB upload limit.");
       return;
     }
 
@@ -38,10 +65,17 @@ function CreateQuizContent() {
         method: "POST",
         body: formData,
       });
-      const data = (await res.json()) as { sessionId?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        sessionId?: string;
+        error?: string;
+      };
 
       if (!res.ok || !data.sessionId) {
-        setError(data.error ?? "Failed to generate quiz. Check your AI API key.");
+        if (res.status === 413) {
+          setError("Uploaded file is too large (max 4 MB).");
+        } else {
+          setError(data.error ?? "Failed to generate quiz. Check your AI API key.");
+        }
         return;
       }
 
@@ -68,7 +102,7 @@ function CreateQuizContent() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Enter a topic and paste study notes or upload a <code>.txt</code> /{" "}
-            <code>.pdf</code> file (up to 5 MB). We&apos;ll generate exactly 10
+            <code>.pdf</code> file (up to 4 MB). We&apos;ll generate exactly 10
             multiple-choice questions and start your session.
           </p>
 
@@ -119,14 +153,14 @@ function CreateQuizContent() {
 
             <div>
               <span className="mb-1.5 block text-sm font-bold text-foreground">
-                Or Upload Study File (.txt or .pdf, max 5 MB)
+                Or Upload Study File (.txt or .pdf, max 4 MB)
               </span>
               <input
                 ref={fileInputRef}
                 id="quiz-file"
                 type="file"
                 accept=".txt,.pdf,text/plain,application/pdf"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
                 className="sr-only"
               />
 
