@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   QUIZ_QUESTION_COUNT,
   calculateNextFrustration,
+  formatSpeechText,
   getClosingReaction,
   getFallbackBuddyReaction,
   getVoiceProfile,
@@ -227,5 +228,22 @@ describe("frustration engine", () => {
 
     expect(right.buddyLine).toContain("Ghent");
     expect(right.buddyLine).toContain("1891");
+  });
+
+  it("normalizes score fractions into spoken words for English and Tagalog TTS without altering full dates", () => {
+    expect(formatSpeechText("1/10", "en")).toBe("1 out of 10");
+    expect(formatSpeechText("1/10", "tl")).toBe("1 sa 10");
+    expect(formatSpeechText("Only 1/10?! Review your notes!", "en")).toBe(
+      "Only 1 out of 10?! Review your notes!"
+    );
+    expect(formatSpeechText("Anak, 1/10?! Basahin mo ang aralin!", "tl")).toBe(
+      "Anak, 1 sa 10?! Basahin mo ang aralin!"
+    );
+    expect(formatSpeechText("Score: 0 / 10 then 10/10", "en")).toBe(
+      "Score: 0 out of 10 then 10 out of 10"
+    );
+    expect(formatSpeechText("Exam date is 12/25/2026.", "en")).toBe(
+      "Exam date is 12/25/2026."
+    );
   });
 });

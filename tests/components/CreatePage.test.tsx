@@ -27,7 +27,10 @@ describe("CreateQuizPage staged loading feedback", () => {
     fireEvent.change(screen.getByLabelText(/Topic Title/i), {
       target: { value: "Cell Biology" },
     });
-    fireEvent.change(screen.getByLabelText(/Paste Study Notes/i), {
+    const notesTextarea = screen.getByLabelText(/Paste Study Notes/i);
+    expect(notesTextarea).toHaveAttribute("rows", "7");
+    expect(notesTextarea.className).toContain("auto-size-textarea");
+    fireEvent.change(notesTextarea, {
       target: { value: "Mitochondria generate ATP for cellular processes." },
     });
     fireEvent.click(

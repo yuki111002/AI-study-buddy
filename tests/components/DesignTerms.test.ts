@@ -30,4 +30,24 @@ describe("20 Design Terms global foundations", () => {
     expect(darkBlock).toContain("--color-success-surface:");
     expect(darkBlock).toContain("--color-destructive-surface:");
   });
+
+  it("applies progressive-enhancement field-sizing, layered heading text-wrap: balance, and below-the-fold content-visibility with contain-intrinsic-size", () => {
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/globals.css"),
+      "utf8"
+    );
+    expect(css).toContain("@supports (field-sizing: content)");
+    expect(css).toContain("field-sizing: content");
+    expect(css).toContain("min-block-size: 7lh");
+    expect(css).toContain("max-block-size: 22lh");
+    expect(css).toMatch(/@layer base\s*\{[\s\S]*?text-wrap:\s*balance;/);
+    expect(css).toContain(".deferred-review-card");
+    expect(css).toContain("content-visibility: auto");
+    expect(css).toContain("contain-intrinsic-size:");
+
+    const reducedBlock = css.slice(
+      css.indexOf("@media (prefers-reduced-motion: reduce)")
+    );
+    expect(reducedBlock).not.toContain("0.01ms !important");
+  });
 });

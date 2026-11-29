@@ -77,21 +77,12 @@ export default function LandingPage() {
             StudyBuddy
           </Link>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link
-              href="/auth"
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[8px] px-3 py-2 text-sm font-medium text-muted-foreground transition duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/auth?mode=register"
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-primary px-3.5 py-2 text-sm font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-4"
-            >
-              <span>Get started</span>
-              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </Link>
-          </div>
+          <Link
+            href="/auth"
+            className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[8px] border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Sign in
+          </Link>
         </div>
       </header>
 
@@ -109,19 +100,13 @@ export default function LandingPage() {
               <code>.pdf</code> file. StudyBuddy builds a 10-question quiz sheet
               while Pip, Nanay, or Tatay tracks your misses and reacts out loud.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="pt-2">
               <Link
                 href="/auth?mode=register"
                 className="inline-flex min-h-12 items-center gap-2 rounded-[8px] bg-primary px-5 py-3 text-sm font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base"
               >
                 <span>Start a 10-question quiz</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/auth"
-                className="inline-flex min-h-12 items-center whitespace-nowrap rounded-[8px] border border-border bg-card px-5 py-3 text-sm font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base"
-              >
-                Sign in
               </Link>
             </div>
           </div>

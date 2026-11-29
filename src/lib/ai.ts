@@ -378,6 +378,9 @@ export async function generateBuddyReaction(input: {
     "When isCorrect is false (especially in frustrated or meltdown moodState): buddyLine MUST be 2 to 3 natural spoken sentences staying in character that explicitly explain why selectedOption is wrong, state correctOption as the right answer, and explain why using referenceExplanation.",
     "When isCorrect is true: buddyLine should be 1 to 2 lively spoken sentences matching moodState and frustrationScore (playful, never cruel) while affirming correctOption and briefly referencing referenceExplanation.",
     buddyLanguage === "tl"
+      ? 'When referring to quiz scores, write them naturally as "X sa 10" (never slash notation like "1/10").'
+      : 'When referring to quiz scores, write them naturally as "X out of 10" (never slash notation like "1/10").',
+    buddyLanguage === "tl"
       ? "explanation: 1 to 2 clear sentences in fluent Tagalog explaining why correctOption is right."
       : "explanation: 1 to 2 clear sentences in English explaining why correctOption is right.",
   ].join("\n");

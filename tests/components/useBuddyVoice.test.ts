@@ -369,4 +369,29 @@ describe("useBuddyVoice hook", () => {
     });
     expect(result.current.isSpeaking).toBe(false);
   });
+
+  it("normalizes score fractions before sending to /api/voice and falling back to speechSynthesis", async () => {
+    const utterances: FakeUtterance[] = [];
+    speakMock.mockImplementation((u: FakeUtterance) => {
+      utterances.push(u);
+      u.onstart?.();
+    });
+
+    const { result } = renderHook(() => useBuddyVoice());
+    await act(async () => {
+      await result.current.speak("Only 1/10?! Study harder!", 90, "meltdown", "nanay", "en");
+    });
+
+    const enBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? "{}"));
+    expect(enBody.text).toBe("Only 1 out of 10?! Study harder!");
+    expect(utterances[0]?.text).toBe("Only 1 out of 10?! Study harder!");
+
+    await act(async () => {
+      await result.current.speak("Anak, 1/10?! Mag-aral ka!", 90, "meltdown", "nanay", "tl");
+    });
+
+    const tlBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body ?? "{}"));
+    expect(tlBody.text).toBe("Anak, 1 sa 10?! Mag-aral ka!");
+    expect(utterances[1]?.text).toBe("Anak, 1 sa 10?! Mag-aral ka!");
+  });
 });

@@ -196,7 +196,7 @@ function CreateQuizContent() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Paste lecture summary, definitions, or reviewer text..."
-                  className="w-full rounded-[8px] border border-border bg-background px-3 py-2.5 text-base leading-relaxed font-normal text-foreground placeholder:text-muted-foreground/70 transition-colors duration-150 ease-out focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25"
+                  className="auto-size-textarea w-full rounded-[8px] border border-border bg-background px-3 py-2.5 text-base leading-relaxed font-normal text-foreground placeholder:text-muted-foreground/70 transition-colors duration-150 ease-out focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25"
                 />
               </div>
 

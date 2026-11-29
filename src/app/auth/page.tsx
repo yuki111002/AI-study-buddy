@@ -178,6 +178,7 @@ function AuthFormContent() {
                 <input
                   id="auth-email"
                   type="email"
+                  inputMode="email"
                   required
                   autoComplete="email"
                   value={email}

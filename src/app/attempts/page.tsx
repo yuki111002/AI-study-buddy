@@ -30,6 +30,12 @@ interface AttemptsResponse {
   }>;
 }
 
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
 export default function AttemptsPage() {
   const [data, setData] = useState<AttemptsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,10 +155,7 @@ export default function AttemptsPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div
-                  role="search"
-                  className="flex flex-wrap items-center justify-between gap-3"
-                >
+                <search className="flex flex-wrap items-center justify-between gap-3">
                   <div className="relative w-full max-w-md">
                     <label htmlFor="attempts-search" className="sr-only">
                       Filter quiz attempts by topic
@@ -190,7 +193,7 @@ export default function AttemptsPage() {
                       {data.attempts.length === 1 ? "attempt" : "attempts"}
                     </p>
                   )}
-                </div>
+                </search>
 
                 {filteredAttempts.length === 0 ? (
                   <div className="animate-card-enter rounded-[12px] border border-border bg-card p-8 text-center">
@@ -212,19 +215,17 @@ export default function AttemptsPage() {
                       const href = isDone
                         ? `/results/${attempt.id}`
                         : `/quiz/${attempt.id}`;
-                      const dateLabel = new Date(
-                        attempt.completedAt ?? attempt.startedAt
-                      ).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      });
+                      const dateLabel = SHORT_DATE_FORMATTER.format(
+                        new Date(attempt.completedAt ?? attempt.startedAt)
+                      );
 
                       return (
                         <li
                           key={attempt.id}
                           style={{ "--stagger-index": Math.min(idx, 5) } as CSSProperties}
-                          className="animate-list-item flex min-w-0 max-w-full flex-col justify-between gap-3.5 rounded-[12px] border border-border bg-card p-5 transition-colors duration-200 ease-out hover:border-primary/35 sm:flex-row sm:items-center"
+                          className={`animate-list-item flex min-w-0 max-w-full flex-col justify-between gap-3.5 rounded-[12px] border border-border bg-card p-5 transition-colors duration-200 ease-out hover:border-primary/35 sm:flex-row sm:items-center ${
+                            idx >= 6 ? "deferred-list-card" : ""
+                          }`}
                         >
                           <div className="min-w-0 flex-1">
                             <h2 className="text-base leading-snug font-medium text-foreground [overflow-wrap:anywhere]">

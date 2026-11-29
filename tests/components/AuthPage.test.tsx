@@ -102,6 +102,11 @@ describe("AuthPage Google OAuth UI", () => {
     const passwordInput = screen.getByLabelText(/^password$/i);
     expect(passwordInput).toHaveAttribute("type", "password");
 
+    const emailInput = screen.getByLabelText(/^email$/i);
+    expect(emailInput).toHaveAttribute("type", "email");
+    expect(emailInput).toHaveAttribute("inputmode", "email");
+    expect(emailInput).toHaveAttribute("autocomplete", "email");
+
     fireEvent.click(screen.getByRole("button", { name: /show password/i }));
     expect(passwordInput).toHaveAttribute("type", "text");
 

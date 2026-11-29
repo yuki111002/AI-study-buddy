@@ -6,6 +6,7 @@ import { getRequestUser } from "@/lib/session";
 import {
   BUDDY_CHARACTERS,
   BUDDY_LANGUAGES,
+  formatSpeechText,
   type BuddyCharacter,
 } from "@/lib/frustration";
 
@@ -118,10 +119,11 @@ export async function POST(request: Request) {
   }
 
   const { text, character, language } = parsed.data;
+  const spokenText = formatSpeechText(text, language);
 
   if (language === "tl") {
     try {
-      const audio = await synthesizeTagalogWithGoogle(text);
+      const audio = await synthesizeTagalogWithGoogle(spokenText);
       return new NextResponse(new Uint8Array(audio), {
         status: 200,
         headers: {
@@ -139,7 +141,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const escapedText = escapeSsmlText(text);
+  const escapedText = escapeSsmlText(spokenText);
   // Keep SSML rate neutral so client audio.playbackRate applies the exact +0.2 speed boost consistently
   const prosody = {
     rate: "+0%",

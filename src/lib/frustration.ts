@@ -68,6 +68,16 @@ const CHARACTER_PITCH_RANGE: Record<
   pip: { min: 0.98, max: 1.05, happy: 1.04 },
 };
 
+const SCORE_FRACTION_RE = /(?<!\/)\b(\d{1,2})\s*\/\s*(10|\d{1,2})\b(?!\s*\/\s*\d)/g;
+
+export function formatSpeechText(
+  text: string,
+  language: BuddyLanguage = "en"
+): string {
+  const replacement = language === "tl" ? "$1 sa $2" : "$1 out of $2";
+  return text.replace(SCORE_FRACTION_RE, replacement);
+}
+
 export function getVoiceProfile(
   frustrationScore: number,
   mood: BuddyVisualMood,

@@ -98,6 +98,9 @@ describe("DecksPage conditional actions", () => {
     const main = container.querySelector("main")!;
     expect(main.className).toContain("env(safe-area-inset-bottom)");
 
+    const searchLandmark = container.querySelector("search");
+    expect(searchLandmark).toBeInTheDocument();
+
     const searchInput = screen.getByRole("searchbox", {
       name: /filter saved decks/i,
     });

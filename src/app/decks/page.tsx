@@ -28,6 +28,12 @@ interface DecksResponse {
   }>;
 }
 
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
 export default function DecksPage() {
   const router = useRouter();
   const [data, setData] = useState<DecksResponse | null>(null);
@@ -213,10 +219,7 @@ export default function DecksPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div
-                  role="search"
-                  className="flex flex-wrap items-center justify-between gap-3"
-                >
+                <search className="flex flex-wrap items-center justify-between gap-3">
                   <div className="relative w-full max-w-md">
                     <label htmlFor="decks-search" className="sr-only">
                       Filter saved decks by topic
@@ -254,7 +257,7 @@ export default function DecksPage() {
                       {data.decks.length === 1 ? "deck" : "decks"}
                     </p>
                   )}
-                </div>
+                </search>
 
                 {filteredDecks.length === 0 ? (
                   <div className="animate-card-enter rounded-[12px] border border-border bg-card p-8 text-center">
@@ -278,19 +281,17 @@ export default function DecksPage() {
                       const isRegenerating =
                         busyAction?.deckId === deck.id &&
                         busyAction.type === "regenerate";
-                      const createdLabel = new Date(
-                        deck.createdAt
-                      ).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      });
+                      const createdLabel = SHORT_DATE_FORMATTER.format(
+                        new Date(deck.createdAt)
+                      );
 
                       return (
                         <li
                           key={deck.id}
                           style={{ "--stagger-index": Math.min(idx, 5) } as CSSProperties}
-                          className="animate-list-item flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-[12px] border border-border bg-card p-5 transition-colors duration-200 ease-out hover:border-primary/35"
+                          className={`animate-list-item flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-[12px] border border-border bg-card p-5 transition-colors duration-200 ease-out hover:border-primary/35 ${
+                            idx >= 6 ? "deferred-list-card" : ""
+                          }`}
                         >
                           <div className="min-w-0">
                             <h2 className="text-base leading-snug font-medium text-foreground [overflow-wrap:anywhere]">

@@ -485,6 +485,81 @@ describe("QuizPage fast feedback & instant next question", () => {
     expect(scrollToMock).not.toHaveBeenCalled();
   });
 
+  it("uses instant auto-scroll instead of smooth scrolling on phone when prefers-reduced-motion is enabled", async () => {
+    const scrollIntoViewMock = vi.fn();
+    const scrollToMock = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoViewMock,
+    });
+    Object.defineProperty(window, "scrollTo", {
+      configurable: true,
+      value: scrollToMock,
+    });
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches:
+          query === "(max-width: 767px)" ||
+          query === "(prefers-reduced-motion: reduce)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(INITIAL_QUIZ_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            isCorrect: true,
+            correctIndex: 1,
+            explanation: "Published in Ghent in 1891.",
+            buddyLine: "Clean hit!",
+            frustrationScore: 0,
+            peakFrustration: 0,
+            moodState: "chill",
+            visualMood: "happy",
+            score: 1,
+            wrongCount: 0,
+            currentIndex: 1,
+            isCompleted: false,
+            nextQuestion: {
+              id: "q_2",
+              orderIndex: 1,
+              prompt: "Next prompt",
+              options: ["A", "B", "C", "D"],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    render(<QuizPage />);
+    const ghentBtn = await screen.findByRole("button", { name: /Ghent/i });
+    fireEvent.click(ghentBtn);
+
+    await waitFor(() => {
+      expect(scrollIntoViewMock).toHaveBeenCalledWith({
+        behavior: "auto",
+        block: "center",
+      });
+    });
+
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      cb(0);
+      return 1;
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Next Question/i }));
+    expect(scrollToMock).toHaveBeenCalledWith({ top: 0, behavior: "auto" });
+  });
+
   it("renders a neutral circular shimmer skeleton instead of Pip while quiz session is loading, then reveals the loaded buddy", async () => {
     let resolveQuiz!: (res: Response) => void;
     const quizPromise = new Promise<Response>((resolve) => {

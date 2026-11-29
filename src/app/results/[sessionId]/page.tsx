@@ -376,7 +376,9 @@ export default function ResultsPage() {
                   <article
                     key={attempt.id}
                     style={{ "--stagger-index": Math.min(idx, 5) } as CSSProperties}
-                    className="animate-list-item rounded-[12px] border border-border bg-card p-5"
+                    className={`animate-list-item rounded-[12px] border border-border bg-card p-5 ${
+                      idx >= 3 ? "deferred-review-card" : ""
+                    }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="max-w-[65ch] text-pretty text-base leading-snug font-medium text-foreground tabular-nums">

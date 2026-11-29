@@ -78,6 +78,14 @@ function isPhoneViewport(): boolean {
   );
 }
 
+function getScrollBehavior(): ScrollBehavior {
+  return typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
+}
+
 export default function QuizPage() {
   const params = useParams<{ sessionId: string }>();
   const router = useRouter();
@@ -184,7 +192,7 @@ export default function QuizPage() {
   useEffect(() => {
     if (!feedback || !isPhoneViewport()) return;
     buddySectionRef.current?.scrollIntoView({
-      behavior: "smooth",
+      behavior: getScrollBehavior(),
       block: "center",
     });
   }, [feedback]);
@@ -311,7 +319,7 @@ export default function QuizPage() {
       setPendingIndex(null);
       if (isPhoneViewport()) {
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          window.scrollTo({ top: 0, behavior: getScrollBehavior() });
           document.documentElement.scrollTop = 0;
         });
       }
@@ -322,7 +330,7 @@ export default function QuizPage() {
     setPendingIndex(null);
     if (isPhoneViewport()) {
       window.requestAnimationFrame(() => {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: getScrollBehavior() });
         document.documentElement.scrollTop = 0;
       });
     }

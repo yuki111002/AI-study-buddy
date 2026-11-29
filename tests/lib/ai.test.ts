@@ -580,6 +580,7 @@ describe("server-side AI service", () => {
     expect(nanayPatientEnSys.toLowerCase()).toContain("english");
     expect(nanayPatientEnSys.toLowerCase()).not.toContain("taglish");
     expect(nanayPatientEnSys.toLowerCase()).not.toContain("anak");
+    expect(nanayPatientEnSys).toContain("X out of 10");
 
     expect(nanayExtremeEnSys.toLowerCase()).toContain("english");
     expect(nanayExtremeEnSys.toLowerCase()).not.toContain("taglish");
@@ -589,5 +590,6 @@ describe("server-side AI service", () => {
     expect(tatayExtremeTlSys.toLowerCase()).toContain("tagalog");
     expect(tatayExtremeTlSys.toLowerCase()).not.toContain("taglish");
     expect(tatayExtremeTlSys.toLowerCase()).not.toContain("leather belt");
+    expect(tatayExtremeTlSys).toContain("X sa 10");
   });
 });

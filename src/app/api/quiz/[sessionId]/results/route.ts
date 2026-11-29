@@ -49,8 +49,8 @@ export async function GET(
     buddyLanguage
   );
 
-  const orderedAttempts = [...session.attempts]
-    .sort((a, b) => a.question.orderIndex - b.question.orderIndex)
+  const orderedAttempts = session.attempts
+    .toSorted((a, b) => a.question.orderIndex - b.question.orderIndex)
     .map((a) => ({
       id: a.id,
       questionId: a.questionId,

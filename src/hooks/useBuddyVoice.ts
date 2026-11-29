@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  formatSpeechText,
   getVoiceProfile,
   type BuddyCharacter,
   type BuddyLanguage,
   type BuddyVisualMood,
 } from "@/lib/frustration";
+
+export { formatSpeechText };
 
 const SILENT_WAV_DATA_URI =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
@@ -224,6 +227,7 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
       buddyLanguage: BuddyLanguage = "en"
     ) => {
       if (mutedRef.current || !text.trim()) return;
+      const spokenText = formatSpeechText(text, buddyLanguage);
       stop();
       const currentId = requestIdRef.current;
       const controller = new AbortController();
@@ -244,7 +248,7 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            text,
+            text: spokenText,
             character: buddyCharacter,
             language: buddyLanguage,
             mood,
@@ -325,7 +329,7 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
         return;
       }
 
-      const chunks = splitSpeechChunks(text);
+      const chunks = splitSpeechChunks(spokenText);
       if (chunks.length === 0) return;
 
       window.speechSynthesis.resume?.();

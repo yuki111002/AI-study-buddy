@@ -235,4 +235,48 @@ describe("POST /api/voice (Edge Neural TTS for en, Google TTS for tl)", () => {
     expect(tlFail.status).toBe(503);
     expect((await tlFail.json()).fallback).toBe("speechSynthesis");
   });
+
+  it("normalizes score fractions like 1/10 before Edge TTS (en) and Google TTS (tl) synthesis", async () => {
+    const cookie = await authCookie();
+
+    setMetadataMock.mockResolvedValueOnce(undefined);
+    toStreamMock.mockReturnValueOnce(makeAudioStream([1, 2, 3]));
+
+    const enRes = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "Only 1/10?! Review your notes!",
+          character: "pip",
+          language: "en",
+        }),
+      })
+    );
+    expect(enRes.status).toBe(200);
+    expect(String(toStreamMock.mock.calls.at(-1)?.[0] ?? "")).toBe(
+      "Only 1 out of 10?! Review your notes!"
+    );
+
+    getAllAudioBase64Mock.mockResolvedValueOnce([
+      { shortText: "Chunk 1", base64: Buffer.from([4, 5, 6]).toString("base64") },
+    ]);
+
+    const tlRes = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "Anak, 1/10?!",
+          character: "nanay",
+          language: "tl",
+        }),
+      })
+    );
+    expect(tlRes.status).toBe(200);
+    expect(getAllAudioBase64Mock).toHaveBeenLastCalledWith(
+      "Anak, 1 sa 10?!",
+      expect.objectContaining({ lang: "tl" })
+    );
+  });
 });

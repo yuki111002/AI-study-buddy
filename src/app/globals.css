@@ -147,12 +147,44 @@ body {
   font-kerning: normal;
 }
 
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+}
+
 h1,
 h2,
 h3,
 h4 {
   font-family: var(--font-heading);
   letter-spacing: -0.025em;
+}
+
+.auto-size-textarea {
+  width: 100%;
+}
+
+@supports (field-sizing: content) {
+  .auto-size-textarea {
+    field-sizing: content;
+    height: auto;
+    min-block-size: 7lh;
+    max-block-size: 22lh;
+  }
+}
+
+.deferred-review-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 220px;
+}
+
+.deferred-list-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 128px;
 }
 
 @keyframes buddy-float {
@@ -569,7 +601,8 @@ h4 {
     filter: none;
   }
 
-  [class*="active:scale"] {
-    transition-duration: 0.01ms !important;
+  [class*="active:scale"]:active {
+    transform: none;
+    scale: none;
   }
 }

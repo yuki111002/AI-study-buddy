@@ -225,4 +225,35 @@ describe("ResultsPage voice playback", () => {
     expect(retryBtn.className).toContain("active:scale-[0.97]");
     expect(retryBtn.className).toContain("duration-150");
   });
+
+  it("defers rendering with deferred-review-card only on below-the-fold review items", async () => {
+    const attempts = Array.from({ length: 5 }, (_, idx) => ({
+      id: `att_${idx + 1}`,
+      questionId: `q_${idx + 1}`,
+      orderIndex: idx,
+      prompt: `Question prompt ${idx + 1}?`,
+      options: ["A", "B", "C", "D"],
+      selectedIndex: 0,
+      correctIndex: 0,
+      isCorrect: true,
+      frustrationAfter: 0,
+      moodAfter: "chill",
+      buddyLine: "Nice!",
+      explanation: "Because A.",
+    }));
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...MOCK_RESULTS, attempts }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    render(<ResultsPage />);
+    const firstCard = (await screen.findByText(/1\. Question prompt 1\?/i)).closest("article")!;
+    const fourthCard = screen.getByText(/4\. Question prompt 4\?/i).closest("article")!;
+
+    expect(firstCard.className).not.toContain("deferred-review-card");
+    expect(fourthCard.className).toContain("deferred-review-card");
+  });
 });
