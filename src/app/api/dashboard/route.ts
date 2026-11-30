@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getRequestUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { QUIZ_QUESTION_COUNT } from "@/lib/frustration";
+import {
+  QUIZ_QUESTION_COUNT,
+  normalizeBuddyCharacter,
+  normalizeBuddyLanguage,
+  normalizeBuddyMode,
+} from "@/lib/frustration";
 
 export async function GET(request: Request) {
   const user = await getRequestUser(request);
@@ -9,7 +14,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [decks, recentSessions, completedSessions] = await Promise.all([
+  const [dbUser, decks, recentSessions, completedSessions] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.userId },
+      select: { buddyCharacter: true, buddyMode: true, buddyLanguage: true },
+    }),
     prisma.studyDeck.findMany({
       where: { userId: user.userId },
       orderBy: { createdAt: "desc" },
@@ -55,6 +64,9 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     user: { id: user.userId, name: user.name, email: user.email },
+    buddyCharacter: normalizeBuddyCharacter(dbUser?.buddyCharacter),
+    buddyMode: normalizeBuddyMode(dbUser?.buddyMode),
+    buddyLanguage: normalizeBuddyLanguage(dbUser?.buddyLanguage),
     stats: {
       quizzesCompleted,
       averageScore,

@@ -257,7 +257,9 @@ describe("Google OAuth API routes", () => {
       );
 
       expect(res.status).toBe(307);
-      expect(res.headers.get("location")).toBe("http://localhost:3000/create");
+      expect(res.headers.get("location")).toBe(
+        "http://localhost:3000/create?welcome=1"
+      );
 
       const created = usersByEmail.get("new.student@school.edu");
       expect(created).toBeDefined();
@@ -314,7 +316,7 @@ describe("Google OAuth API routes", () => {
 
       expect(res.status).toBe(307);
       expect(res.headers.get("location")).toBe(
-        "http://localhost:3000/dashboard"
+        "http://localhost:3000/dashboard?welcome=1"
       );
       expect(usersByEmail.size).toBe(1);
       expect(usersByEmail.get("existing@school.edu")?.googleId).toBe(

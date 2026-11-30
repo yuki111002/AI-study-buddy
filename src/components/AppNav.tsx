@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { LayoutDashboard, PlusCircle, Settings } from "lucide-react";
 import { useEffect, type MouseEvent } from "react";
 import { getStoredTheme } from "@/lib/theme";
@@ -14,6 +15,8 @@ export function AppNav({
   userEmail?: string;
   onNavigate?: (href: string, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const pathname = usePathname() ?? "";
+
   useEffect(() => {
     document.documentElement.dataset.theme = getStoredTheme();
   }, []);
@@ -34,50 +37,69 @@ export function AppNav({
     };
   }
 
+  const isDashboard = pathname === "/dashboard";
+  const isCreate = pathname === "/create";
+  const isSettings = pathname === "/settings";
+
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-border bg-card/95 backdrop-blur-xs">
-      <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-10">
+    <header className="sticky top-3 z-30 mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-[1600px] items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md sm:top-4 sm:mt-4 sm:w-[calc(100%-3rem)] sm:gap-4 sm:px-6">
+      <Link
+        href="/dashboard"
+        onClick={handleLinkClick("/dashboard")}
+        className="inline-flex min-h-11 min-w-0 items-center text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      >
+        <span className="truncate">StudyBuddy</span>
+      </Link>
+
+      <nav
+        aria-label="Main navigation"
+        className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5"
+      >
         <Link
           href="/dashboard"
+          aria-label="Dashboard"
+          aria-current={isDashboard ? "page" : undefined}
           onClick={handleLinkClick("/dashboard")}
-          className="inline-flex min-h-11 min-w-0 items-center text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className={`inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-2.5 py-2 text-sm transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5 ${
+            isDashboard
+              ? "border-primary/45 bg-primary/10 font-semibold text-primary shadow-xs"
+              : "border-border bg-muted/75 font-medium text-foreground hover:border-primary/40 hover:bg-muted"
+          }`}
         >
-          <span className="truncate">StudyBuddy</span>
+          <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">Dashboard</span>
         </Link>
 
-        <nav
-          aria-label="Main navigation"
-          className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3"
+        <Link
+          href="/create"
+          aria-label="New Quiz"
+          aria-current={isCreate ? "page" : undefined}
+          onClick={handleLinkClick("/create")}
+          className={`inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-2.5 py-2 text-sm font-semibold shadow-xs transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5 ${
+            isCreate
+              ? "border-primary/45 bg-primary/10 text-primary ring-1 ring-primary/30"
+              : "border-primary bg-primary text-on-primary hover:bg-secondary"
+          }`}
         >
-          <Link
-            href="/dashboard"
-            onClick={handleLinkClick("/dashboard")}
-            className="hidden min-h-11 shrink-0 items-center gap-2 rounded-[8px] px-3 py-2 text-sm font-medium text-muted-foreground transition duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex"
-          >
-            <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Dashboard</span>
-          </Link>
+          <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">New Quiz</span>
+        </Link>
 
-          <Link
-            href="/create"
-            onClick={handleLinkClick("/create")}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-primary px-3 py-2 text-xs font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-2 sm:px-3.5 sm:text-sm"
-          >
-            <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>New Quiz</span>
-          </Link>
-
-          <Link
-            href="/settings"
-            aria-label="Settings"
-            onClick={handleLinkClick("/settings")}
-            className="inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-[8px] border border-border bg-background px-2.5 py-2 text-sm font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3"
-          >
-            <Settings className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="hidden sm:inline">Settings</span>
-          </Link>
-        </nav>
-      </div>
+        <Link
+          href="/settings"
+          aria-label="Settings"
+          aria-current={isSettings ? "page" : undefined}
+          onClick={handleLinkClick("/settings")}
+          className={`inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-2.5 py-2 text-sm transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5 ${
+            isSettings
+              ? "border-primary/45 bg-primary/10 font-semibold text-primary shadow-xs"
+              : "border-border bg-muted/75 font-medium text-foreground hover:border-primary/40 hover:bg-muted"
+          }`}
+        >
+          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">Settings</span>
+        </Link>
+      </nav>
     </header>
   );
 }

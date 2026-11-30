@@ -5,16 +5,32 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Flame,
+  History,
   Loader2,
   Play,
   RotateCcw,
   Sparkles,
+  Target,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
+import { BookOpeningOverlay } from "@/components/BookOpeningOverlay";
+import { StudySpiritSvg, getMascotImageSrc } from "@/components/CornerBuddy";
 import { Skeleton } from "@/components/Skeleton";
+import {
+  BUDDY_NAMES,
+  type BuddyCharacter,
+  type BuddyLanguage,
+  type BuddyMode,
+} from "@/lib/frustration";
 
 interface DashboardData {
   user: { id: string; name: string; email: string };
+  buddyCharacter?: BuddyCharacter;
+  buddyMode?: BuddyMode;
+  buddyLanguage?: BuddyLanguage;
   stats: {
     quizzesCompleted: number;
     averageScore: number;
@@ -55,6 +71,38 @@ export default function DashboardPage() {
     type: "retake" | "regenerate";
   } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [showWelcomeBook, setShowWelcomeBook] = useState(false);
+  const [welcomeExiting, setWelcomeExiting] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("welcome") !== "1") return;
+
+    const reducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) {
+      router.replace("/dashboard");
+      return;
+    }
+
+    setShowWelcomeBook(true);
+    let hideTimer: number | null = null;
+    const fadeTimer = window.setTimeout(() => {
+      setWelcomeExiting(true);
+      hideTimer = window.setTimeout(() => {
+        setShowWelcomeBook(false);
+        setWelcomeExiting(false);
+        router.replace("/dashboard");
+      }, 200);
+    }, 550);
+
+    return () => {
+      window.clearTimeout(fadeTimer);
+      if (hideTimer !== null) window.clearTimeout(hideTimer);
+    };
+  }, [router]);
 
   async function handleDeckAction(
     deckId: string,
@@ -110,60 +158,108 @@ export default function DashboardPage() {
     void loadDashboard();
   }, []);
 
+  const buddyCharacter: BuddyCharacter = data?.buddyCharacter ?? "pip";
+  const buddyMode: BuddyMode = data?.buddyMode ?? "patient";
+  const buddyLanguage: BuddyLanguage = data?.buddyLanguage ?? "en";
+  const buddyName = BUDDY_NAMES[buddyCharacter];
+  const modeLabel = buddyMode === "extreme" ? "Extreme" : "Patient";
+  const languageLabel = buddyLanguage === "tl" ? "Tagalog" : "English";
+
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-background">
       <AppNav userName={data?.user.name} userEmail={data?.user.email} />
 
-      <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-10">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-balance break-words text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[32px]">
-            Study dashboard
-          </h1>
-          {data?.user.name && (
-            <span className="text-sm font-normal text-muted-foreground">
-              {data.user.name}
-            </span>
+      <main className="mx-auto w-full max-w-[1600px] space-y-8 px-4 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-10">
+        {/* Header + Compact Active Study Buddy Strip */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <h1 className="text-balance break-words text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[32px]">
+              Study dashboard
+            </h1>
+            {data?.user.name && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Signed in as {data.user.name}
+              </p>
+            )}
+          </div>
+
+          {data && !loading && (
+            <div
+              data-testid="active-buddy-strip"
+              className="dashboard-card-shadow flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/90 px-3.5 py-2.5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.35)] sm:justify-start"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted ring-1 ring-border">
+                  {buddyCharacter === "pip" ? (
+                    <StudySpiritSvg
+                      mood="chill"
+                      isSpeaking={false}
+                      className="h-9 w-9 !drop-shadow-none"
+                    />
+                  ) : (
+                    <img
+                      width={44}
+                      height={44}
+                      src={getMascotImageSrc(buddyCharacter, "chill", buddyMode, 0)}
+                      alt={`${buddyName} active study buddy`}
+                      className="h-11 w-11 rounded-full object-cover"
+                    />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {buddyName}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {modeLabel} · {languageLabel}
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/settings"
+                className="group inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-primary transition-all duration-150 ease-out hover:-translate-y-0.5 hover:bg-primary/10 hover:shadow-sm active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span>Customize</span>
+                <ArrowRight
+                  className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            </div>
           )}
         </div>
 
         {loading && (
-          <div role="status" aria-label="Loading dashboard" className="space-y-6">
+          <div role="status" aria-label="Loading dashboard" className="space-y-8">
             <span className="sr-only">Loading your study stats...</span>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 divide-y divide-border border-y border-border py-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="min-h-[104px] rounded-[12px] border border-border bg-card p-5"
-                >
+                <div key={i} className="space-y-3 py-4 sm:px-6 sm:py-0 sm:first:pl-0">
                   <Skeleton className="h-4 w-32" />
-                  <Skeleton className="mt-3 h-8 w-20" />
+                  <Skeleton className="h-8 w-20" />
+                  <Skeleton className="h-1.5 w-full" />
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
               {[0, 1].map((col) => (
-                <div
-                  key={col}
-                  className="rounded-[12px] border border-border bg-card p-5"
-                >
-                  <div className="mb-4 flex items-center justify-between gap-2">
+                <div key={col} className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
                     <Skeleton className="h-5 w-44" />
-                    <Skeleton className="h-11 w-20" />
+                    <Skeleton className="h-9 w-20" />
                   </div>
-                  <div className="space-y-3">
-                    {[0, 1, 2].map((row) => (
-                      <div
-                        key={row}
-                        className="flex min-h-[78px] items-center justify-between gap-3 rounded-[8px] border border-border bg-background p-4"
-                      >
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <Skeleton className="h-4 w-3/4" />
-                          <Skeleton className="h-3 w-1/2" />
-                        </div>
-                        <Skeleton className="h-11 w-24 shrink-0" />
+                  {[0, 1, 2].map((row) => (
+                    <div
+                      key={row}
+                      className="flex min-h-[72px] items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-3 w-1/2" />
                       </div>
-                    ))}
-                  </div>
+                      <Skeleton className="h-11 w-24 shrink-0" />
+                    </div>
+                  ))}
                 </div>
               ))}
             </div>
@@ -173,7 +269,7 @@ export default function DashboardPage() {
         {error && !loading && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-destructive/30 bg-destructive/10 p-5 text-sm font-medium text-destructive"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/10 p-5 text-sm font-medium text-destructive"
           >
             <span>{error}</span>
             <button
@@ -188,68 +284,112 @@ export default function DashboardPage() {
 
         {data && !loading && (
           <>
-            {/* Stats Row */}
+            {/* Open Metric Columns separated by clean hairline dividers (no heavy boxes) */}
             <section
               aria-label="Study statistics"
-              className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+              className="grid grid-cols-1 divide-y divide-border border-y border-border py-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-5"
             >
               <div
                 style={{ "--stagger-index": 0 } as CSSProperties}
-                className="animate-list-item min-h-[104px] min-w-0 rounded-[12px] border border-border bg-card p-5"
+                className="animate-list-item min-w-0 py-4 sm:py-0 sm:pr-6"
               >
-                <span className="text-sm font-normal text-muted-foreground">
-                  Quizzes completed
-                </span>
-                <p className="mt-2 text-[28px] leading-none font-medium text-foreground tabular-nums sm:text-[32px]">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Quizzes completed</span>
+                </div>
+                <p className="mt-2 text-[32px] leading-none font-medium text-foreground tabular-nums">
                   {data.stats.quizzesCompleted}
                 </p>
               </div>
 
               <div
                 style={{ "--stagger-index": 1 } as CSSProperties}
-                className="animate-list-item min-h-[104px] min-w-0 rounded-[12px] border border-border bg-card p-5"
+                className="animate-list-item min-w-0 py-4 sm:px-6 sm:py-0"
               >
-                <span className="text-sm font-normal text-muted-foreground">
-                  Average score
-                </span>
-                <p className="mt-2 text-[28px] leading-none font-medium text-foreground tabular-nums sm:text-[32px]">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Target
+                    className="h-4 w-4 shrink-0 text-success"
+                    aria-hidden="true"
+                  />
+                  <span>Average score</span>
+                </div>
+                <p className="mt-2 text-[32px] leading-none font-medium text-foreground tabular-nums">
                   {data.stats.averageScore}%
                 </p>
+                <div
+                  aria-hidden="true"
+                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-border"
+                >
+                  <div
+                    data-testid="avg-score-bar"
+                    className="h-full rounded-full bg-success transition-[width] duration-300 ease-out"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, data.stats.averageScore))}%`,
+                    }}
+                  />
+                </div>
               </div>
 
               <div
                 style={{ "--stagger-index": 2 } as CSSProperties}
-                className="animate-list-item min-h-[104px] min-w-0 rounded-[12px] border border-border bg-card p-5"
+                className="animate-list-item min-w-0 py-4 sm:py-0 sm:pl-6"
               >
-                <span className="text-sm font-normal text-muted-foreground">
-                  Peak frustration survived
-                </span>
-                <p className="mt-2 text-[28px] leading-none font-medium text-foreground tabular-nums sm:text-[32px]">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Flame
+                    className="h-4 w-4 shrink-0 text-amber-500"
+                    aria-hidden="true"
+                  />
+                  <span>Peak frustration survived</span>
+                </div>
+                <p className="mt-2 text-[32px] leading-none font-medium text-foreground tabular-nums">
                   {data.stats.peakFrustrationSurvived}%
                 </p>
+                <div
+                  aria-hidden="true"
+                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-border"
+                >
+                  <div
+                    data-testid="peak-frustration-bar"
+                    className="h-full rounded-full bg-amber-500 transition-[width] duration-300 ease-out"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, data.stats.peakFrustrationSurvived))}%`,
+                    }}
+                  />
+                </div>
               </div>
             </section>
 
-            {/* Saved Decks & Recent Attempts */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <section className="animate-card-enter min-w-0 max-w-full rounded-[12px] border border-border bg-card p-4 sm:p-5">
-                <div className="mb-4 flex min-w-0 items-center justify-between gap-2">
-                  <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">
-                    Saved study decks
-                  </h2>
+            {/* Saved Decks & Recent Attempts (elevated surfaces with colorful section badges & score pills) */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+              <section className="animate-card-enter dashboard-card-shadow min-w-0 max-w-full rounded-2xl border border-border bg-card p-5 shadow-sm shadow-[0_6px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.35)] sm:p-6">
+                <div className="mb-2 flex min-w-0 items-center justify-between gap-2 border-b border-border pb-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
+                      <BookOpen className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-normal text-foreground sm:text-lg">
+                      Saved study decks
+                    </h2>
+                  </div>
                   <Link
                     href="/decks"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] px-3 py-2 text-xs font-medium text-primary transition duration-150 ease-out hover:bg-primary/10 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
+                    className="group inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-primary transition-all duration-150 ease-out hover:-translate-y-0.5 hover:bg-primary/10 hover:shadow-sm active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
                   >
                     See more
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <ArrowRight
+                      className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </div>
 
                 {actionError && (
                   <div
                     role="alert"
-                    className="animate-bubble-in mb-3 break-words [overflow-wrap:anywhere] rounded-[8px] border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs font-medium text-destructive"
+                    className="animate-bubble-in my-3 break-words [overflow-wrap:anywhere] rounded-[8px] border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs font-medium text-destructive"
                   >
                     {actionError}
                   </div>
@@ -259,7 +399,7 @@ export default function DashboardPage() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="animate-bubble-in mb-3 flex items-center gap-2 rounded-[8px] border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs font-medium text-primary"
+                    className="animate-bubble-in my-3 flex items-center gap-2 rounded-[8px] border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs font-medium text-primary"
                   >
                     <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
                     <span>
@@ -269,7 +409,7 @@ export default function DashboardPage() {
                 )}
 
                 {data.decks.length === 0 ? (
-                  <div className="rounded-[8px] border border-border bg-background p-6 text-center">
+                  <div className="py-8 text-center">
                     <p className="text-sm font-medium text-foreground">
                       No study decks yet
                     </p>
@@ -278,14 +418,14 @@ export default function DashboardPage() {
                     </p>
                     <Link
                       href="/create"
-                      className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[8px] bg-primary px-4 py-2 text-xs font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary active:scale-[0.97]"
+                      className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary active:scale-[0.97]"
                     >
                       Create deck
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </div>
                 ) : (
-                  <ul className="space-y-3">
+                  <ul className="divide-y divide-border">
                     {data.decks.slice(0, 3).map((deck, idx) => {
                       const isRetaking =
                         busyAction?.deckId === deck.id &&
@@ -297,7 +437,7 @@ export default function DashboardPage() {
                         <li
                           key={deck.id}
                           style={{ "--stagger-index": idx } as CSSProperties}
-                          className="animate-list-item flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-background p-4 transition-colors duration-200 ease-out hover:border-primary/35 sm:gap-4"
+                          className="animate-list-item flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 py-4 sm:gap-4"
                         >
                           <div className="min-w-0 flex-1 basis-40 sm:basis-56">
                             <p className="leading-snug font-medium text-foreground [overflow-wrap:anywhere]">
@@ -315,7 +455,7 @@ export default function DashboardPage() {
                             {deck.activeSession && (
                               <Link
                                 href={`/quiz/${deck.activeSession.id}`}
-                                className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-primary px-3 py-2 text-xs font-medium text-on-primary tabular-nums transition duration-150 ease-out hover:bg-secondary active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5"
+                                className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3 py-2 text-xs font-medium text-on-primary tabular-nums transition-all duration-150 ease-out hover:-translate-y-0.5 hover:bg-secondary hover:shadow-sm active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3.5"
                               >
                                 <Play
                                   className="h-3.5 w-3.5 shrink-0 translate-x-[1px]"
@@ -335,7 +475,7 @@ export default function DashboardPage() {
                               onClick={() =>
                                 void handleDeckAction(deck.id, "retake")
                               }
-                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-[8px] border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-medium text-primary transition duration-150 ease-out hover:bg-primary/15 enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 sm:px-3.5"
+                              className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-medium text-primary transition-all duration-150 ease-out hover:-translate-y-0.5 hover:bg-primary/15 hover:shadow-sm enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 disabled:hover:translate-y-0 sm:px-3.5"
                             >
                               {isRetaking ? (
                                 <Loader2
@@ -357,7 +497,7 @@ export default function DashboardPage() {
                                 onClick={() =>
                                   void handleDeckAction(deck.id, "regenerate")
                                 }
-                                className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition duration-150 ease-out hover:bg-muted enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 sm:px-3.5"
+                                className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-all duration-150 ease-out hover:-translate-y-0.5 hover:bg-muted hover:shadow-sm enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:opacity-60 disabled:hover:translate-y-0 sm:px-3.5"
                               >
                                 {isRegenerating ? (
                                   <Loader2
@@ -381,22 +521,30 @@ export default function DashboardPage() {
                 )}
               </section>
 
-              <section className="animate-card-enter min-w-0 max-w-full rounded-[12px] border border-border bg-card p-4 sm:p-5">
-                <div className="mb-4 flex min-w-0 items-center justify-between gap-2">
-                  <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">
-                    Recent quiz attempts
-                  </h2>
+              <section className="animate-card-enter dashboard-card-shadow min-w-0 max-w-full rounded-2xl border border-border bg-card p-5 shadow-sm shadow-[0_6px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.35)] sm:p-6">
+                <div className="mb-2 flex min-w-0 items-center justify-between gap-2 border-b border-border pb-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                      <History className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-normal text-foreground sm:text-lg">
+                      Recent quiz attempts
+                    </h2>
+                  </div>
                   <Link
                     href="/attempts"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] px-3 py-2 text-xs font-medium text-primary transition duration-150 ease-out hover:bg-primary/10 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
+                    className="group inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-primary transition-all duration-150 ease-out hover:-translate-y-0.5 hover:bg-primary/10 hover:shadow-sm active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
                   >
                     See more
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <ArrowRight
+                      className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </div>
 
                 {data.recentSessions.length === 0 ? (
-                  <div className="rounded-[8px] border border-border bg-background p-6 text-center">
+                  <div className="py-8 text-center">
                     <p className="text-sm font-medium text-foreground">
                       No attempts recorded yet
                     </p>
@@ -405,12 +553,24 @@ export default function DashboardPage() {
                     </p>
                   </div>
                 ) : (
-                  <ul className="space-y-3">
+                  <ul className="divide-y divide-border">
                     {data.recentSessions.slice(0, 3).map((session, idx) => {
                       const isDone = session.status === "completed";
                       const href = isDone
                         ? `/results/${session.id}`
                         : `/quiz/${session.id}`;
+                      const scoreTier =
+                        session.score >= 7
+                          ? "high"
+                          : session.score >= 4
+                            ? "mid"
+                            : "low";
+                      const scorePillClass =
+                        scoreTier === "high"
+                          ? "border-success-border bg-success-surface text-success"
+                          : scoreTier === "mid"
+                            ? "score-pill-mid"
+                            : "border-destructive-border bg-destructive-surface text-destructive";
                       return (
                         <li
                           key={session.id}
@@ -419,17 +579,20 @@ export default function DashboardPage() {
                         >
                           <Link
                             href={href}
-                            className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-background p-4 transition-colors duration-150 ease-out hover:border-primary/40 hover:bg-muted/50 active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4"
+                            className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-xl px-2 py-4 transition-colors duration-150 ease-out hover:bg-muted/60 active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-4"
                           >
                             <div className="min-w-0 flex-1 basis-40 sm:basis-52">
                               <p className="leading-snug font-medium text-foreground [overflow-wrap:anywhere]">
                                 {session.deckTitle}
                               </p>
-                              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                 {isDone ? (
                                   <>
-                                    <span className="tabular-nums">
-                                      Score: {session.score}/10
+                                    <span
+                                      data-score-tier={scoreTier}
+                                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums ${scorePillClass}`}
+                                    >
+                                      {session.score}/10
                                     </span>
                                     <span className="tabular-nums">
                                       Peak frustration: {session.peakFrustration}%
@@ -444,9 +607,9 @@ export default function DashboardPage() {
                               </div>
                             </div>
                             <span
-                              className={`shrink-0 rounded-[6px] border px-3 py-1 text-xs font-medium ${
+                              className={`shrink-0 rounded-lg border px-3 py-1 text-xs font-medium ${
                                 isDone
-                                  ? "border-success-border bg-success-surface text-success"
+                                  ? "border-border bg-background text-foreground"
                                   : "border-primary/25 bg-primary/10 text-primary"
                               }`}
                             >
@@ -463,6 +626,8 @@ export default function DashboardPage() {
           </>
         )}
       </main>
+
+      {showWelcomeBook && <BookOpeningOverlay exiting={welcomeExiting} />}
     </div>
   );
 }

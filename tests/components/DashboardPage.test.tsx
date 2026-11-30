@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DashboardPage from "@/app/dashboard/page";
 
 const pushMock = vi.fn();
-const routerMock = { push: pushMock, replace: vi.fn() };
+const replaceMock = vi.fn();
+const routerMock = { push: pushMock, replace: replaceMock };
 
 vi.mock("next/navigation", () => ({
   useRouter: () => routerMock,
@@ -13,6 +14,9 @@ vi.mock("next/navigation", () => ({
 
 const MOCK_DASHBOARD = {
   user: { id: "user_1", name: "Alex", email: "alex@example.com" },
+  buddyCharacter: "nanay",
+  buddyMode: "extreme",
+  buddyLanguage: "tl",
   stats: {
     quizzesCompleted: 1,
     averageScore: 80,
@@ -47,7 +51,9 @@ describe("DashboardPage saved deck actions & skeleton loading", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
+    window.history.replaceState({}, "", "/dashboard");
   });
 
   it("renders shimmer skeleton loaders while loading", () => {
@@ -195,5 +201,129 @@ describe("DashboardPage saved deck actions & skeleton loading", () => {
     const attemptItem = screen.getByText("Attempt Topic 3").closest("li")!;
     expect(attemptItem.className).toContain("animate-list-item");
     expect(attemptItem.style.getPropertyValue("--stagger-index")).toBe("2");
+  });
+
+  it("renders the Active Study Buddy strip with Customize link and open metric columns with progress bars", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(MOCK_DASHBOARD), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    render(<DashboardPage />);
+
+    await screen.findByText("El Filibusterismo");
+
+    const buddyStrip = screen.getByTestId("active-buddy-strip");
+    expect(buddyStrip).toHaveTextContent(/Nanay/i);
+    expect(buddyStrip).toHaveTextContent(/Extreme/i);
+    expect(buddyStrip).toHaveTextContent(/Tagalog/i);
+    expect(
+      screen.getByRole("link", { name: /Customize/i })
+    ).toHaveAttribute("href", "/settings");
+
+    const statsSection = screen.getByLabelText("Study statistics");
+    expect(statsSection.className).toContain("divide-");
+    expect(
+      statsSection.querySelector('[data-testid="avg-score-bar"]')
+    ).toHaveStyle({ width: "80%" });
+    expect(
+      statsSection.querySelector('[data-testid="peak-frustration-bar"]')
+    ).toHaveStyle({ width: "40%" });
+  });
+
+  it("renders elevated deck/attempt sections with color-coded score pills (high >=7, mid 4-6, low <=3)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ...MOCK_DASHBOARD,
+          recentSessions: [
+            {
+              id: "sess_high",
+              deckId: "deck_saved",
+              deckTitle: "High Score Topic",
+              score: 9,
+              wrongCount: 1,
+              currentIndex: 10,
+              frustrationScore: 10,
+              peakFrustration: 10,
+              moodState: "chill",
+              status: "completed",
+              startedAt: "2026-11-28T10:00:00Z",
+              completedAt: "2026-11-28T10:05:00Z",
+            },
+            {
+              id: "sess_mid",
+              deckId: "deck_saved",
+              deckTitle: "Mid Score Topic",
+              score: 5,
+              wrongCount: 5,
+              currentIndex: 10,
+              frustrationScore: 50,
+              peakFrustration: 60,
+              moodState: "stressed",
+              status: "completed",
+              startedAt: "2026-11-28T09:00:00Z",
+              completedAt: "2026-11-28T09:05:00Z",
+            },
+            {
+              id: "sess_low",
+              deckId: "deck_saved",
+              deckTitle: "Low Score Topic",
+              score: 2,
+              wrongCount: 8,
+              currentIndex: 10,
+              frustrationScore: 80,
+              peakFrustration: 90,
+              moodState: "meltdown",
+              status: "completed",
+              startedAt: "2026-11-28T08:00:00Z",
+              completedAt: "2026-11-28T08:05:00Z",
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    render(<DashboardPage />);
+    await screen.findByText("High Score Topic");
+
+    const decksSection = screen.getByRole("heading", { name: /Saved study decks/i }).closest("section")!;
+    const attemptsSection = screen.getByRole("heading", { name: /Recent quiz attempts/i }).closest("section")!;
+    expect(decksSection.className).toContain("bg-card");
+    expect(decksSection.className).toContain("rounded-2xl");
+    expect(decksSection.className).toContain("shadow-sm");
+    expect(attemptsSection.className).toContain("bg-card");
+    expect(attemptsSection.className).toContain("rounded-2xl");
+
+    const highPill = screen.getByText("9/10");
+    const midPill = screen.getByText("5/10");
+    const lowPill = screen.getByText("2/10");
+    expect(highPill).toHaveAttribute("data-score-tier", "high");
+    expect(midPill).toHaveAttribute("data-score-tier", "mid");
+    expect(lowPill).toHaveAttribute("data-score-tier", "low");
+  });
+
+  it("displays BookOpeningOverlay when arriving with ?welcome=1 from Google OAuth and cleans the URL", async () => {
+    vi.useFakeTimers();
+    window.history.replaceState({}, "", "/dashboard?welcome=1");
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(MOCK_DASHBOARD), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    render(<DashboardPage />);
+    expect(screen.getByTestId("book-opening-overlay")).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(800);
+    });
+
+    expect(replaceMock).toHaveBeenCalledWith("/dashboard");
+    expect(screen.queryByTestId("book-opening-overlay")).not.toBeInTheDocument();
   });
 });

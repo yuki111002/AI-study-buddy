@@ -9,6 +9,7 @@ const routerMock = { push: pushMock, refresh: refreshMock };
 
 vi.mock("next/navigation", () => ({
   useRouter: () => routerMock,
+  usePathname: () => "/settings",
 }));
 
 describe("SettingsPage", () => {

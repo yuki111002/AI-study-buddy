@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/session";
 
+const mockFindUser = vi.fn();
 const mockFindDecks = vi.fn();
 const mockFindSessions = vi.fn();
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    user: { findUnique: (...args: unknown[]) => mockFindUser(...args) },
     studyDeck: { findMany: (...args: unknown[]) => mockFindDecks(...args) },
     quizSession: { findMany: (...args: unknown[]) => mockFindSessions(...args) },
   },
@@ -30,6 +32,11 @@ describe("GET /api/dashboard", () => {
       name: "Alex",
     });
 
+    mockFindUser.mockResolvedValueOnce({
+      buddyCharacter: "nanay",
+      buddyMode: "extreme",
+      buddyLanguage: "tl",
+    });
     mockFindDecks.mockResolvedValueOnce([
       {
         id: "deck_1",
@@ -92,6 +99,9 @@ describe("GET /api/dashboard", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.user.name).toBe("Alex");
+    expect(data.buddyCharacter).toBe("nanay");
+    expect(data.buddyMode).toBe("extreme");
+    expect(data.buddyLanguage).toBe("tl");
     expect(data.stats).toEqual({
       quizzesCompleted: 2,
       averageScore: 70,
@@ -121,6 +131,7 @@ describe("GET /api/dashboard", () => {
       email: "new@example.com",
       name: "Newbie",
     });
+    mockFindUser.mockResolvedValueOnce(null);
     mockFindDecks.mockResolvedValueOnce([]);
     mockFindSessions.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
@@ -131,6 +142,9 @@ describe("GET /api/dashboard", () => {
     );
     expect(res.status).toBe(200);
     const data = await res.json();
+    expect(data.buddyCharacter).toBe("pip");
+    expect(data.buddyMode).toBe("patient");
+    expect(data.buddyLanguage).toBe("en");
     expect(data.stats).toEqual({
       quizzesCompleted: 0,
       averageScore: 0,

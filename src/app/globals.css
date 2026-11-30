@@ -187,6 +187,69 @@ h4 {
   contain-intrinsic-size: auto none auto 128px;
 }
 
+.highlighter-stroke {
+  background-color: rgba(252, 211, 77, 0.75);
+}
+
+[data-theme="dark"] .highlighter-stroke {
+  background-color: rgba(251, 191, 36, 0.35);
+}
+
+.dashboard-card-shadow {
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .dashboard-card-shadow {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes book-cover-open {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-155deg);
+  }
+}
+
+@keyframes book-page-turn {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-130deg);
+  }
+}
+
+.book-transition-scene {
+  perspective: 1000px;
+}
+
+.book-cover {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  animation: book-cover-open 550ms var(--ease-out-crisp) forwards;
+}
+
+.book-page {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  animation: book-page-turn 500ms var(--ease-out-crisp) 70ms forwards;
+}
+
+.book-inner-pages {
+  background-color: #fffdf7;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 15px,
+    rgba(148, 163, 184, 0.28) 15px,
+    rgba(148, 163, 184, 0.28) 16px
+  );
+}
+
 @keyframes buddy-float {
   0%,
   100% {
@@ -564,6 +627,18 @@ h4 {
   border-color: #7f1d1d;
 }
 
+.score-pill-mid {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+[data-theme="dark"] .score-pill-mid {
+  background-color: #2b1f09;
+  color: #fcd34d;
+  border-color: #6b4c11;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-enter: 0ms;
@@ -592,7 +667,9 @@ h4 {
   .animate-success-pulse-in,
   .animate-error-shake,
   .animate-icon-swap,
-  .skeleton-shimmer::after {
+  .skeleton-shimmer::after,
+  .book-cover,
+  .book-page {
     animation: none;
   }
 
@@ -601,8 +678,10 @@ h4 {
     filter: none;
   }
 
-  [class*="active:scale"]:active {
+  [class*="active:scale"]:active,
+  [class*="hover:-translate-y"]:hover {
     transform: none;
     scale: none;
+    translate: none;
   }
 }
