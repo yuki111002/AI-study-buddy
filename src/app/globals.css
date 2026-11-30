@@ -203,53 +203,6 @@ h4 {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
 }
 
-@keyframes book-cover-open {
-  from {
-    transform: rotateY(0deg);
-  }
-  to {
-    transform: rotateY(-155deg);
-  }
-}
-
-@keyframes book-page-turn {
-  from {
-    transform: rotateY(0deg);
-  }
-  to {
-    transform: rotateY(-130deg);
-  }
-}
-
-.book-transition-scene {
-  perspective: 1000px;
-}
-
-.book-cover {
-  transform-origin: left center;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  animation: book-cover-open 550ms var(--ease-out-crisp) forwards;
-}
-
-.book-page {
-  transform-origin: left center;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  animation: book-page-turn 500ms var(--ease-out-crisp) 70ms forwards;
-}
-
-.book-inner-pages {
-  background-color: #fffdf7;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 15px,
-    rgba(148, 163, 184, 0.28) 15px,
-    rgba(148, 163, 184, 0.28) 16px
-  );
-}
-
 @keyframes buddy-float {
   0%,
   100% {
@@ -667,9 +620,7 @@ h4 {
   .animate-success-pulse-in,
   .animate-error-shake,
   .animate-icon-swap,
-  .skeleton-shimmer::after,
-  .book-cover,
-  .book-page {
+  .skeleton-shimmer::after {
     animation: none;
   }
 

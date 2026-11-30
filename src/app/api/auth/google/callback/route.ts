@@ -184,10 +184,7 @@ export async function GET(request: Request) {
       ? storedNext
       : "/dashboard";
 
-  const redirectUrl = new URL(nextPath, url.origin);
-  redirectUrl.searchParams.set("welcome", "1");
-
-  const response = NextResponse.redirect(redirectUrl);
+  const response = NextResponse.redirect(new URL(nextPath, url.origin));
   clearOAuthCookies(response);
   response.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
   return response;

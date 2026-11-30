@@ -16,7 +16,6 @@ import {
   Target,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
-import { BookOpeningOverlay } from "@/components/BookOpeningOverlay";
 import { StudySpiritSvg, getMascotImageSrc } from "@/components/CornerBuddy";
 import { Skeleton } from "@/components/Skeleton";
 import {
@@ -71,38 +70,6 @@ export default function DashboardPage() {
     type: "retake" | "regenerate";
   } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [showWelcomeBook, setShowWelcomeBook] = useState(false);
-  const [welcomeExiting, setWelcomeExiting] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("welcome") !== "1") return;
-
-    const reducedMotion =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) {
-      router.replace("/dashboard");
-      return;
-    }
-
-    setShowWelcomeBook(true);
-    let hideTimer: number | null = null;
-    const fadeTimer = window.setTimeout(() => {
-      setWelcomeExiting(true);
-      hideTimer = window.setTimeout(() => {
-        setShowWelcomeBook(false);
-        setWelcomeExiting(false);
-        router.replace("/dashboard");
-      }, 200);
-    }, 550);
-
-    return () => {
-      window.clearTimeout(fadeTimer);
-      if (hideTimer !== null) window.clearTimeout(hideTimer);
-    };
-  }, [router]);
 
   async function handleDeckAction(
     deckId: string,
@@ -479,7 +446,7 @@ export default function DashboardPage() {
                             >
                               {isRetaking ? (
                                 <Loader2
-                                  className="animate-icon-swap h-3.5 w-3.5 animate-spin"
+                                  className="h-3.5 w-3.5 animate-spin"
                                   aria-hidden="true"
                                 />
                               ) : (
@@ -501,7 +468,7 @@ export default function DashboardPage() {
                               >
                                 {isRegenerating ? (
                                   <Loader2
-                                    className="animate-icon-swap h-3.5 w-3.5 animate-spin text-primary"
+                                    className="h-3.5 w-3.5 animate-spin text-primary"
                                     aria-hidden="true"
                                   />
                                 ) : (
@@ -626,8 +593,6 @@ export default function DashboardPage() {
           </>
         )}
       </main>
-
-      {showWelcomeBook && <BookOpeningOverlay exiting={welcomeExiting} />}
     </div>
   );
 }

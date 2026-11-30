@@ -578,7 +578,7 @@ export default function QuizPage() {
                             <span className="flex shrink-0 items-center gap-2">
                               {isPendingPick && (
                                 <Loader2
-                                  className="animate-icon-swap h-4 w-4 animate-spin text-primary"
+                                  className="h-4 w-4 animate-spin text-primary"
                                   aria-hidden="true"
                                 />
                               )}

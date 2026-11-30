@@ -335,7 +335,7 @@ export default function DecksPage() {
                             >
                               {isRetaking ? (
                                 <Loader2
-                                  className="animate-icon-swap h-3.5 w-3.5 animate-spin"
+                                  className="h-3.5 w-3.5 animate-spin"
                                   aria-hidden="true"
                                 />
                               ) : (
@@ -357,7 +357,7 @@ export default function DecksPage() {
                               >
                                 {isRegenerating ? (
                                   <Loader2
-                                    className="animate-icon-swap h-3.5 w-3.5 animate-spin text-primary"
+                                    className="h-3.5 w-3.5 animate-spin text-primary"
                                     aria-hidden="true"
                                   />
                                 ) : (

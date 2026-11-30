@@ -280,7 +280,7 @@ export default function ResultsPage() {
                       className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-[8px] bg-primary px-4 py-2 text-sm font-medium text-on-primary transition duration-150 ease-out hover:bg-secondary enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {retrying ? (
-                        <Loader2 className="animate-icon-swap h-4 w-4 animate-spin" aria-hidden="true" />
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                       ) : (
                         <RotateCcw className="animate-icon-swap h-4 w-4" aria-hidden="true" />
                       )}

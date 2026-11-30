@@ -87,6 +87,10 @@ describe("QuizPage fast feedback & instant next question", () => {
     fireEvent.click(madridBtn);
     expect(unlockAudioMock).toHaveBeenCalledTimes(1);
     expect(madridBtn).toHaveAttribute("data-state", "checking");
+    const optionSpinner = madridBtn.querySelector("svg");
+    expect(optionSpinner).toBeInTheDocument();
+    expect(optionSpinner?.getAttribute("class")).toContain("animate-spin");
+    expect(optionSpinner?.getAttribute("class")).not.toContain("animate-icon-swap");
     expect(screen.getByText(/Pip is checking your answer/i)).toBeInTheDocument();
 
     // Resolve grading with nextQuestion bundled

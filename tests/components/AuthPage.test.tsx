@@ -130,8 +130,7 @@ describe("AuthPage Google OAuth UI", () => {
     expect(passwordInput).toHaveAttribute("type", "password");
   });
 
-  it("shows BookOpeningOverlay and prefetches /dashboard only after successful sign-in, then navigates after ~550ms", async () => {
-    vi.useFakeTimers();
+  it("navigates directly to /dashboard on successful sign-in without any book-opening overlay", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: true }), {
         status: 200,
@@ -153,13 +152,7 @@ describe("AuthPage Google OAuth UI", () => {
       );
     });
 
-    expect(screen.getByTestId("book-opening-overlay")).toBeInTheDocument();
-    expect(prefetchMock).toHaveBeenCalledWith("/dashboard");
-    expect(pushMock).not.toHaveBeenCalled();
-
-    await act(async () => {
-      vi.advanceTimersByTime(560);
-    });
+    expect(screen.queryByTestId("book-opening-overlay")).not.toBeInTheDocument();
     expect(pushMock).toHaveBeenCalledWith("/dashboard");
     expect(refreshMock).toHaveBeenCalledTimes(1);
   });

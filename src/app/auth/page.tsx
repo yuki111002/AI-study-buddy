@@ -4,17 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { BookOpeningOverlay } from "@/components/BookOpeningOverlay";
 import { StudySpiritSvg } from "@/components/CornerBuddy";
 import type { BuddyVisualMood } from "@/lib/frustration";
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 function safeNextPath(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
@@ -110,21 +101,11 @@ function AuthFormContent() {
   const [failedTries, setFailedTries] = useState<number>(initialError ? 1 : 0);
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
-  const [openingBook, setOpeningBook] = useState(false);
 
   const cooldownUntilRef = useRef<number | null>(null);
-  const navTimerRef = useRef<number | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (navTimerRef.current !== null) {
-        window.clearTimeout(navTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const storedUntil = readStoredCooldownUntil();
@@ -252,17 +233,8 @@ function AuthFormContent() {
         return;
       }
 
-      router.prefetch?.(nextPath);
-      if (prefersReducedMotion()) {
-        router.push(nextPath);
-        router.refresh();
-      } else {
-        setOpeningBook(true);
-        navTimerRef.current = window.setTimeout(() => {
-          router.push(nextPath);
-          router.refresh();
-        }, 550);
-      }
+      router.push(nextPath);
+      router.refresh();
     } catch {
       recordFailure("Network error. Please try again.");
     } finally {
@@ -512,7 +484,7 @@ function AuthFormContent() {
                 <div className="space-y-3 pt-2">
                   <button
                     type="submit"
-                    disabled={submitting || isCoolingDown || openingBook}
+                    disabled={submitting || isCoolingDown}
                     className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-medium text-on-primary shadow-xs transition-all duration-150 ease-out hover:-translate-y-0.5 hover:bg-secondary hover:shadow-sm enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
                   >
                     {submitting && (
@@ -580,8 +552,6 @@ function AuthFormContent() {
           </section>
         </div>
       </main>
-
-      {openingBook && <BookOpeningOverlay />}
     </div>
   );
 }

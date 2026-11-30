@@ -304,26 +304,6 @@ describe("DashboardPage saved deck actions & skeleton loading", () => {
     expect(highPill).toHaveAttribute("data-score-tier", "high");
     expect(midPill).toHaveAttribute("data-score-tier", "mid");
     expect(lowPill).toHaveAttribute("data-score-tier", "low");
-  });
-
-  it("displays BookOpeningOverlay when arriving with ?welcome=1 from Google OAuth and cleans the URL", async () => {
-    vi.useFakeTimers();
-    window.history.replaceState({}, "", "/dashboard?welcome=1");
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify(MOCK_DASHBOARD), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      })
-    );
-
-    render(<DashboardPage />);
-    expect(screen.getByTestId("book-opening-overlay")).toBeInTheDocument();
-
-    await act(async () => {
-      vi.advanceTimersByTime(800);
-    });
-
-    expect(replaceMock).toHaveBeenCalledWith("/dashboard");
     expect(screen.queryByTestId("book-opening-overlay")).not.toBeInTheDocument();
   });
 });
