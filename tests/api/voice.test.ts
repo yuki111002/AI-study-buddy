@@ -386,4 +386,34 @@ describe("POST /api/voice (Edge Neural TTS for en, Google TTS for tl)", () => {
     );
     expect(noPreviewRes.status).toBe(401);
   });
+
+  it("XML-escapes quotes, apostrophes, angle brackets, and ampersands and accepts full quiz explanations up to 1500 chars", async () => {
+    const cookie = await authCookie();
+    setMetadataMock.mockResolvedValueOnce(undefined);
+    toStreamMock.mockReturnValueOnce(makeAudioStream([1, 2, 3, 4]));
+
+    const longExplanation = `Pip said: "Don't mix O2 & CO2 when a < b > c!" ${"Mitochondria synthesize ATP efficiently. ".repeat(30)}`.slice(
+      0,
+      1250
+    );
+
+    const res = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: longExplanation,
+          character: "pip",
+          language: "en",
+          mood: "frustrated",
+          buddyMode: "extreme",
+        }),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const sentSsmlText = String(toStreamMock.mock.calls.at(-1)?.[0] ?? "");
+    expect(sentSsmlText).toContain("&quot;Don&apos;t mix O2 &amp; CO2 when a &lt; b &gt; c!&quot;");
+    expect(sentSsmlText.length).toBeGreaterThan(1200);
+  });
 });

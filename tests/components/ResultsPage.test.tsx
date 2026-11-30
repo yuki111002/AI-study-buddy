@@ -78,7 +78,8 @@ describe("ResultsPage voice playback", () => {
       MOCK_RESULTS.peakFrustration,
       MOCK_RESULTS.closingReaction.mood,
       "pip",
-      "en"
+      "en",
+      { buddyMode: "patient" }
     );
 
     const playBtn = screen.getByRole("button", {
@@ -160,7 +161,8 @@ describe("ResultsPage voice playback", () => {
         MOCK_RESULTS.peakFrustration,
         "happy",
         "nanay",
-        "tl"
+        "tl",
+        { buddyMode: "patient" }
       );
     });
     const playBtn = screen.getByRole("button", {

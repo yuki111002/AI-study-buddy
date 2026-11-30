@@ -292,7 +292,7 @@ describe("useBuddyVoice hook", () => {
     expect(speakMock).toHaveBeenCalledTimes(1);
   });
 
-  it("exposes unlockAudio, aborts stalled /api/voice fetches after 5s, and falls back immediately to speechSynthesis", async () => {
+  it("exposes unlockAudio, aborts stalled /api/voice fetches after 12s, and falls back immediately to speechSynthesis", async () => {
     vi.useFakeTimers();
     try {
       let capturedSignal: AbortSignal | undefined;
@@ -316,13 +316,24 @@ describe("useBuddyVoice hook", () => {
           30,
           "annoyed",
           "nanay",
-          "en"
+          "en",
+          { buddyMode: "extreme" }
         );
       });
 
+      const sentBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? "{}"));
+      expect(sentBody.buddyMode).toBe("extreme");
       expect(capturedSignal?.aborted).toBe(false);
+
+      // Still waiting at 5s (no premature abort on slow Vercel synthesis)
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(capturedSignal?.aborted).toBe(false);
+
+      // Aborts and falls back at 12s
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(7000);
         await speakPromise;
       });
 

@@ -279,7 +279,8 @@ export default function QuizPage() {
         fullFeedback.frustrationScore,
         fullFeedback.visualMood,
         data.buddyCharacter ?? quiz.buddyCharacter ?? "pip",
-        data.buddyLanguage ?? quiz.buddyLanguage ?? "en"
+        data.buddyLanguage ?? quiz.buddyLanguage ?? "en",
+        { buddyMode: data.buddyMode ?? quiz.buddyMode ?? "patient" }
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not grade answer.");

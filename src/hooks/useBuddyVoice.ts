@@ -6,6 +6,7 @@ import {
   getVoiceProfile,
   type BuddyCharacter,
   type BuddyLanguage,
+  type BuddyMode,
   type BuddyVisualMood,
 } from "@/lib/frustration";
 
@@ -13,7 +14,7 @@ export { formatSpeechText };
 
 const SILENT_WAV_DATA_URI =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-const VOICE_FETCH_TIMEOUT_MS = 5000;
+const VOICE_FETCH_TIMEOUT_MS = 12000;
 const SPEECH_CHUNK_MAX_CHARS = 180;
 const SPEECH_KEEP_ALIVE_MS = 10000;
 
@@ -131,6 +132,7 @@ function isNotAllowedError(err: unknown): boolean {
 
 export interface SpeakOptions {
   preview?: boolean;
+  buddyMode?: BuddyMode;
 }
 
 export interface UseBuddyVoiceReturn {
@@ -252,6 +254,7 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
 
         const res = await fetch("/api/voice", {
           method: "POST",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: spokenText,
@@ -260,6 +263,7 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
             mood,
             rate: clampedRate,
             pitch: profile.pitch,
+            ...(options?.buddyMode ? { buddyMode: options.buddyMode } : {}),
             ...(options?.preview ? { preview: true } : {}),
           }),
           signal: controller.signal,

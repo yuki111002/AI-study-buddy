@@ -6,6 +6,7 @@ import { getRequestUser } from "@/lib/session";
 import {
   BUDDY_CHARACTERS,
   BUDDY_LANGUAGES,
+  BUDDY_MODES,
   formatSpeechText,
   getEdgeVoiceProsody,
   type BuddyCharacter,
@@ -19,15 +20,16 @@ const ENGLISH_VOICE_CANDIDATES: Record<BuddyCharacter, readonly string[]> = {
   pip: ["en-US-AnaNeural"],
 };
 
-const EDGE_CONNECT_TIMEOUT_MS = 3000;
-const EDGE_SYNTH_TIMEOUT_MS = 4500;
-const GOOGLE_TTS_TIMEOUT_MS = 4500;
+const EDGE_CONNECT_TIMEOUT_MS = 5000;
+const EDGE_SYNTH_TIMEOUT_MS = 10000;
+const GOOGLE_TTS_TIMEOUT_MS = 10000;
 const PREVIEW_MAX_TEXT_LENGTH = 180;
 
 const voiceSchema = z.object({
-  text: z.string().trim().min(1).max(1000),
+  text: z.string().trim().min(1).max(1500),
   character: z.enum(BUDDY_CHARACTERS).default("pip"),
   language: z.enum(BUDDY_LANGUAGES).default("en"),
+  buddyMode: z.enum(BUDDY_MODES).optional(),
   mood: z
     .enum([
       "chill",
@@ -47,6 +49,7 @@ const voiceSchema = z.object({
 
 function escapeSsmlText(input: string): string {
   return input
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -149,6 +152,11 @@ export async function POST(request: Request) {
     } catch (err) {
       const reason =
         err instanceof Error ? err.message : "Google TTS synthesis failed";
+      console.error("[/api/voice] Google TTS failed:", {
+        character,
+        language,
+        reason,
+      });
       return NextResponse.json(
         { fallback: "speechSynthesis", reason },
         { status: 503 }
@@ -177,6 +185,12 @@ export async function POST(request: Request) {
     } catch (err) {
       lastReason =
         err instanceof Error ? err.message : "Edge TTS synthesis failed";
+      console.error("[/api/voice] Edge TTS failed:", {
+        voiceName,
+        character,
+        mood,
+        reason: lastReason,
+      });
     }
   }
 

@@ -154,9 +154,10 @@ export default function ResultsPage() {
       results.peakFrustration,
       closingMood,
       buddyCharacter,
-      buddyLanguage
+      buddyLanguage,
+      { buddyMode }
     );
-  }, [results, muted, speak, closingLine, closingMood, buddyCharacter, buddyLanguage]);
+  }, [results, muted, speak, closingLine, closingMood, buddyCharacter, buddyLanguage, buddyMode]);
 
   const percent = results
     ? Math.round((results.score / results.totalQuestions) * 100)
@@ -331,7 +332,8 @@ export default function ResultsPage() {
                         results.peakFrustration,
                         closingMood,
                         buddyCharacter,
-                        buddyLanguage
+                        buddyLanguage,
+                        { buddyMode }
                       )
                     }
                     className={`inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-[8px] px-4 py-2 text-sm font-medium transition duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer ${
