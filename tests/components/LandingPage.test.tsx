@@ -50,6 +50,13 @@ describe("LandingPage deduplicated CTAs", () => {
     const header = screen.getByRole("banner");
     expect(header.className).toContain("rounded-2xl");
 
+    const brandLogo = header.querySelector('img[src="/StudyBuddy-logo.jpg"]');
+    expect(brandLogo).toBeInTheDocument();
+    expect(brandLogo?.className).toContain("rounded-lg");
+    expect(brandLogo?.className).toContain("w-7");
+    expect(brandLogo?.className).toContain("h-7");
+    expect(brandLogo?.className).toContain("object-cover");
+
     expect(container.querySelector(".highlighter-stroke")).toBeInTheDocument();
 
     // 3-tab buddy switcher (Pip | Nanay | Tatay) inside the single focal card

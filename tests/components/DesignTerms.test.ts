@@ -1,11 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { viewport } from "@/app/layout";
+import { metadata, viewport } from "@/app/layout";
 
 describe("20 Design Terms global foundations", () => {
   it("exports viewportFit: cover in RootLayout for iOS safe areas", () => {
     expect(viewport.viewportFit).toBe("cover");
+  });
+
+  it("sets StudyBuddy title and StudyBuddy-logo.jpg favicon/apple icon metadata", () => {
+    expect(metadata.title).toBe("StudyBuddy");
+    expect(metadata.icons).toEqual(
+      expect.objectContaining({
+        icon: "/StudyBuddy-logo.jpg",
+        apple: "/StudyBuddy-logo.jpg",
+      })
+    );
   });
 
   it("enables font-kerning: normal in globals.css", () => {

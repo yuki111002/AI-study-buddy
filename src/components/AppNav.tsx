@@ -46,8 +46,16 @@ export function AppNav({
       <Link
         href="/dashboard"
         onClick={handleLinkClick("/dashboard")}
-        className="inline-flex min-h-11 min-w-0 items-center text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        className="inline-flex min-h-11 min-w-0 items-center gap-2 text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
+        <img
+          src="/StudyBuddy-logo.jpg"
+          alt=""
+          aria-hidden="true"
+          width={28}
+          height={28}
+          className="w-7 h-7 shrink-0 rounded-lg object-cover"
+        />
         <span className="truncate">StudyBuddy</span>
       </Link>
 

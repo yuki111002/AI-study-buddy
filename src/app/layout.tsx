@@ -8,9 +8,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "AI Study & Quiz Buddy — 10-Question Pilot",
+  title: "StudyBuddy",
   description:
     "Turn your study notes into an interactive 10-question AI quiz with live frustration tracking and spoken buddy reactions.",
+  icons: {
+    icon: "/StudyBuddy-logo.jpg",
+    shortcut: "/StudyBuddy-logo.jpg",
+    apple: "/StudyBuddy-logo.jpg",
+  },
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("studybuddy_theme");if(t==="violet"||t==="ocean"||t==="emerald"||t==="dark"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;

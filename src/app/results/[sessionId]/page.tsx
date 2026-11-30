@@ -383,7 +383,7 @@ export default function ResultsPage() {
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="max-w-[65ch] text-pretty text-base leading-snug font-medium text-foreground tabular-nums">
+                      <h3 className="min-w-0 flex-1 max-w-none text-left text-pretty text-base leading-snug font-medium text-foreground tabular-nums">
                         {attempt.orderIndex + 1}. {attempt.prompt}
                       </h3>
                       <span
@@ -431,11 +431,11 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="mt-3 rounded-[8px] border border-border bg-muted/50 p-3.5 text-sm">
-                      <p className="max-w-[65ch] text-pretty leading-relaxed font-normal text-foreground">
+                      <p className="w-full max-w-none text-left text-pretty leading-relaxed font-normal text-foreground">
                         <span className="font-medium text-primary">Explanation:</span>{" "}
                         {attempt.explanation}
                       </p>
-                      <p className="mt-1.5 max-w-[65ch] text-pretty text-xs leading-relaxed text-muted-foreground">
+                      <p className="mt-1.5 w-full max-w-none text-left text-pretty text-xs leading-relaxed text-muted-foreground">
                         {buddyName} said: &ldquo;{attempt.buddyLine}&rdquo;
                       </p>
                     </div>

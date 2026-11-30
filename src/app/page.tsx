@@ -143,9 +143,17 @@ export default function LandingPage() {
       <header className="sticky top-3 z-30 mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-[1600px] items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md sm:top-4 sm:mt-4 sm:w-[calc(100%-3rem)] sm:px-6">
         <Link
           href="/"
-          className="inline-flex min-h-11 shrink-0 items-center text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          StudyBuddy
+          <img
+            src="/StudyBuddy-logo.jpg"
+            alt=""
+            aria-hidden="true"
+            width={28}
+            height={28}
+            className="w-7 h-7 shrink-0 rounded-lg object-cover"
+          />
+          <span>StudyBuddy</span>
         </Link>
 
         <Link

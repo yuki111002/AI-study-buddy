@@ -223,6 +223,23 @@ describe("ResultsPage voice playback", () => {
     expect(article.className).toContain("animate-list-item");
     expect(article.style.getPropertyValue("--stagger-index")).toBe("1");
 
+    expect(secondPrompt.className).not.toContain("max-w-[65ch]");
+    expect(secondPrompt.className).toContain("max-w-none");
+
+    const explanationP = screen.getByText(/Because C\./i).closest("p")!;
+    expect(explanationP.className).not.toContain("max-w-[65ch]");
+    expect(explanationP.className).toContain("w-full");
+    expect(explanationP.className).toContain("max-w-none");
+    expect(explanationP.className).toContain("text-left");
+    expect(explanationP.className).toContain("leading-relaxed");
+
+    const buddyLineP = screen.getByText(/Oops!/i).closest("p")!;
+    expect(buddyLineP.className).not.toContain("max-w-[65ch]");
+    expect(buddyLineP.className).toContain("w-full");
+    expect(buddyLineP.className).toContain("max-w-none");
+    expect(buddyLineP.className).toContain("text-left");
+    expect(buddyLineP.className).toContain("leading-relaxed");
+
     const retryBtn = screen.getByRole("button", { name: /Retry This Quiz/i });
     expect(retryBtn.className).toContain("active:scale-[0.97]");
     expect(retryBtn.className).toContain("duration-150");

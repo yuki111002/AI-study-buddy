@@ -34,6 +34,13 @@ describe("AppNav navigation", () => {
     expect(header.className).toContain("rounded-2xl");
     expect(header.className).toContain("backdrop-blur-md");
 
+    const brandLogo = header.querySelector('img[src="/StudyBuddy-logo.jpg"]');
+    expect(brandLogo).toBeInTheDocument();
+    expect(brandLogo?.className).toContain("rounded-lg");
+    expect(brandLogo?.className).toContain("w-7");
+    expect(brandLogo?.className).toContain("h-7");
+    expect(brandLogo?.className).toContain("object-cover");
+
     const settingsLink = screen.getByRole("link", { name: /Settings/i });
     expect(settingsLink).toHaveAttribute("aria-current", "page");
     expect(settingsLink.className).toContain("bg-primary/10");
