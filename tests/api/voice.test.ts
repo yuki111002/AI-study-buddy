@@ -85,9 +85,24 @@ describe("POST /api/voice (Edge Neural TTS for en, Google TTS for tl)", () => {
     const cookie = await authCookie();
 
     const cases = [
-      { character: "nanay", expectedVoice: "en-PH-RosaNeural", expectedPitch: "-8%" },
-      { character: "tatay", expectedVoice: "en-PH-JamesNeural", expectedPitch: "-4%" },
-      { character: "pip", expectedVoice: "en-US-AriaNeural", expectedPitch: "+0%" },
+      {
+        character: "nanay",
+        expectedVoice: "en-PH-RosaNeural",
+        expectedPitch: "-8%",
+        expectedRate: "+0%",
+      },
+      {
+        character: "tatay",
+        expectedVoice: "en-PH-JamesNeural",
+        expectedPitch: "-4%",
+        expectedRate: "+0%",
+      },
+      {
+        character: "pip",
+        expectedVoice: "en-US-AnaNeural",
+        expectedPitch: "+10%",
+        expectedRate: "+28%",
+      },
     ] as const;
 
     for (const c of cases) {
@@ -122,7 +137,7 @@ describe("POST /api/voice (Edge Neural TTS for en, Google TTS for tl)", () => {
       expect(lastStreamText).toContain("&amp;");
       expect(lastStreamText).toContain("&lt;friend&gt;");
       expect(lastCall?.[1]).toEqual(
-        expect.objectContaining({ pitch: c.expectedPitch, rate: "+0%" })
+        expect.objectContaining({ pitch: c.expectedPitch, rate: c.expectedRate })
       );
     }
 
@@ -278,5 +293,97 @@ describe("POST /api/voice (Edge Neural TTS for en, Google TTS for tl)", () => {
       "Anak, 1 sa 10?!",
       expect.objectContaining({ lang: "tl" })
     );
+  });
+
+  it("applies expressive mood-reactive rate and pitch for Pip on en-US-AnaNeural", async () => {
+    const cookie = await authCookie();
+    const moodCases = [
+      { mood: "chill", rate: "+18%", pitch: "+6%" },
+      { mood: "happy", rate: "+26%", pitch: "+12%" },
+      { mood: "annoyed", rate: "+22%", pitch: "+2%" },
+      { mood: "stressed", rate: "+22%", pitch: "+2%" },
+      { mood: "frustrated", rate: "+28%", pitch: "+10%" },
+      { mood: "meltdown", rate: "+28%", pitch: "+10%" },
+    ] as const;
+
+    for (const c of moodCases) {
+      setMetadataMock.mockResolvedValueOnce(undefined);
+      toStreamMock.mockReturnValueOnce(makeAudioStream([5, 6, 7]));
+
+      const res = await voicePost(
+        new Request("http://localhost/api/voice", {
+          method: "POST",
+          headers: { cookie, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: "Let us go!",
+            character: "pip",
+            language: "en",
+            mood: c.mood,
+          }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect(setMetadataMock).toHaveBeenLastCalledWith(
+        "en-US-AnaNeural",
+        "audio-24khz-48kbitrate-mono-mp3"
+      );
+      expect(toStreamMock.mock.calls.at(-1)?.[1]).toEqual({
+        rate: c.rate,
+        pitch: c.pitch,
+      });
+    }
+  });
+
+  it("allows unauthenticated preview: true requests strictly when text is <= 180 chars and rejects longer or non-preview requests", async () => {
+    setMetadataMock.mockResolvedValueOnce(undefined);
+    toStreamMock.mockReturnValueOnce(makeAudioStream([9, 8, 7]));
+
+    const allowedRes = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "Boom! Nailed it — keep that streak going!",
+          character: "pip",
+          language: "en",
+          mood: "happy",
+          preview: true,
+        }),
+      })
+    );
+    expect(allowedRes.status).toBe(200);
+    expect(setMetadataMock).toHaveBeenLastCalledWith(
+      "en-US-AnaNeural",
+      "audio-24khz-48kbitrate-mono-mp3"
+    );
+
+    const tooLongRes = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "A".repeat(181),
+          character: "pip",
+          language: "en",
+          mood: "chill",
+          preview: true,
+        }),
+      })
+    );
+    expect(tooLongRes.status).toBe(401);
+
+    const noPreviewRes = await voicePost(
+      new Request("http://localhost/api/voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "Short text without preview flag",
+          character: "pip",
+          language: "en",
+        }),
+      })
+    );
+    expect(noPreviewRes.status).toBe(401);
   });
 });

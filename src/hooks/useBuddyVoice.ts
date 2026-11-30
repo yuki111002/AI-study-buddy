@@ -129,13 +129,18 @@ function isNotAllowedError(err: unknown): boolean {
   );
 }
 
+export interface SpeakOptions {
+  preview?: boolean;
+}
+
 export interface UseBuddyVoiceReturn {
   speak: (
     text: string,
     frustrationScore: number,
     mood: BuddyVisualMood,
     buddyCharacter?: BuddyCharacter,
-    buddyLanguage?: BuddyLanguage
+    buddyLanguage?: BuddyLanguage,
+    options?: SpeakOptions
   ) => Promise<void>;
   stop: () => void;
   unlockAudio: () => void;
@@ -224,7 +229,8 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
       frustrationScore: number,
       mood: BuddyVisualMood,
       buddyCharacter: BuddyCharacter = "pip",
-      buddyLanguage: BuddyLanguage = "en"
+      buddyLanguage: BuddyLanguage = "en",
+      options?: SpeakOptions
     ) => {
       if (mutedRef.current || !text.trim()) return;
       const spokenText = formatSpeechText(text, buddyLanguage);
@@ -254,6 +260,7 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
             mood,
             rate: clampedRate,
             pitch: profile.pitch,
+            ...(options?.preview ? { preview: true } : {}),
           }),
           signal: controller.signal,
         });
@@ -279,7 +286,9 @@ export function useBuddyVoice(): UseBuddyVoiceReturn {
           audio.muted = false;
           audio.src = url;
           audio.preservesPitch = true;
-          audio.playbackRate = clampedRate;
+          // Pip English SSML already encodes mood-reactive rate (+18%..+28%), so keep client playbackRate at 1x
+          audio.playbackRate =
+            buddyCharacter === "pip" && buddyLanguage === "en" ? 1 : clampedRate;
           audioRef.current = audio;
           audio.onplay = () => {
             setAutoplayBlocked(false);

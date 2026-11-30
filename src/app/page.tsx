@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type CSSProperties, type MouseEvent } from "react";
 import { ArrowRight, FileText, Flame, Volume2 } from "lucide-react";
 import { CornerBuddy } from "@/components/CornerBuddy";
-import { useBuddyVoice } from "@/hooks/useBuddyVoice";
+import { unlockBuddyAudio, useBuddyVoice } from "@/hooks/useBuddyVoice";
 import {
   BUDDY_CHARACTERS,
   BUDDY_NAMES,
@@ -124,9 +124,12 @@ export default function LandingPage() {
   }
 
   function handlePreviewMood(idx: number) {
+    unlockBuddyAudio();
     setSelectedIndex(idx);
     const next = PREVIEW_MOODS[idx];
-    void speak(next.line, next.score, next.mood, selectedBuddy, "en");
+    void speak(next.line, next.score, next.mood, selectedBuddy, "en", {
+      preview: true,
+    });
   }
 
   function handleSelectBuddy(character: BuddyCharacter) {

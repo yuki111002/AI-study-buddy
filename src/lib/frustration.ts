@@ -78,6 +78,32 @@ export function formatSpeechText(
   return text.replace(SCORE_FRACTION_RE, replacement);
 }
 
+export function getEdgeVoiceProsody(
+  character: BuddyCharacter,
+  mood?: BuddyVisualMood | "hyped"
+): { rate: string; pitch: string } {
+  if (character === "nanay") {
+    return { rate: "+0%", pitch: "-8%" };
+  }
+  if (character === "tatay") {
+    return { rate: "+0%", pitch: "-4%" };
+  }
+  switch (mood) {
+    case "happy":
+    case "hyped":
+      return { rate: "+26%", pitch: "+12%" };
+    case "annoyed":
+    case "stressed":
+      return { rate: "+22%", pitch: "+2%" };
+    case "frustrated":
+    case "meltdown":
+      return { rate: "+28%", pitch: "+10%" };
+    case "chill":
+    default:
+      return { rate: "+18%", pitch: "+6%" };
+  }
+}
+
 export function getVoiceProfile(
   frustrationScore: number,
   mood: BuddyVisualMood,

@@ -3,17 +3,21 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import LandingPage from "@/app/page";
 
+const speakMock = vi.fn();
+const unlockAudioMock = vi.fn();
+
 vi.mock("@/hooks/useBuddyVoice", () => ({
   useBuddyVoice: () => ({
-    speak: vi.fn(),
+    speak: speakMock,
     stop: vi.fn(),
-    unlockAudio: vi.fn(),
+    unlockAudio: unlockAudioMock,
     isSpeaking: false,
     muted: false,
     toggleMute: vi.fn(),
     supported: true,
     autoplayBlocked: false,
   }),
+  unlockBuddyAudio: () => unlockAudioMock(),
 }));
 
 describe("LandingPage deduplicated CTAs", () => {
@@ -73,5 +77,17 @@ describe("LandingPage deduplicated CTAs", () => {
     const firstFeature = within(featuresSection).getByText("01").closest("div")!;
     expect(firstFeature.className).not.toContain("bg-card");
     expect(firstFeature.className).not.toContain("border ");
+
+    // Clicking a mood preview button triggers real /api/voice playback with preview: true
+    speakMock.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: /^Hyped$/i }));
+    expect(speakMock).toHaveBeenCalledWith(
+      expect.any(String),
+      10,
+      "happy",
+      "tatay",
+      "en",
+      { preview: true }
+    );
   });
 });

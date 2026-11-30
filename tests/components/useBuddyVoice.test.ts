@@ -394,4 +394,57 @@ describe("useBuddyVoice hook", () => {
     expect(tlBody.text).toBe("Anak, 1 sa 10?! Mag-aral ka!");
     expect(utterances[1]?.text).toBe("Anak, 1 sa 10?! Mag-aral ka!");
   });
+
+  it("forwards preview: true to /api/voice and keeps Pip server audio at 1x playbackRate so SSML prosody is not double-sped", async () => {
+    const createdAudios: Array<{ playbackRate: number }> = [];
+    class FakePipAudio {
+      src = "";
+      playbackRate = 1;
+      preservesPitch = false;
+      muted = false;
+      onplay: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        createdAudios.push(this);
+      }
+      play = () => {
+        this.onplay?.();
+        return Promise.resolve();
+      };
+      pause = vi.fn();
+    }
+
+    vi.stubGlobal("Audio", FakePipAudio);
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockReturnValue("blob:pip-preview"),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { "Content-Type": "audio/mpeg" },
+      })
+    );
+
+    const { result } = renderHook(() => useBuddyVoice());
+    await act(async () => {
+      await result.current.speak("Boom! Nailed it!", 10, "happy", "pip", "en", {
+        preview: true,
+      });
+    });
+
+    const sentBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? "{}"));
+    expect(sentBody.preview).toBe(true);
+    expect(sentBody.character).toBe("pip");
+    expect(sentBody.mood).toBe("happy");
+    expect(createdAudios[0]?.playbackRate).toBe(1);
+  });
 });

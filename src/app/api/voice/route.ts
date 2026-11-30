@@ -7,6 +7,7 @@ import {
   BUDDY_CHARACTERS,
   BUDDY_LANGUAGES,
   formatSpeechText,
+  getEdgeVoiceProsody,
   type BuddyCharacter,
 } from "@/lib/frustration";
 
@@ -15,29 +16,33 @@ export const runtime = "nodejs";
 const ENGLISH_VOICE_CANDIDATES: Record<BuddyCharacter, readonly string[]> = {
   nanay: ["en-PH-RosaNeural"],
   tatay: ["en-PH-JamesNeural", "fil-PH-AngeloNeural"],
-  pip: ["en-US-AriaNeural"],
-};
-
-const EDGE_PITCH_OFFSET: Record<BuddyCharacter, string> = {
-  nanay: "-8%",
-  tatay: "-4%",
-  pip: "+0%",
+  pip: ["en-US-AnaNeural"],
 };
 
 const EDGE_CONNECT_TIMEOUT_MS = 3000;
 const EDGE_SYNTH_TIMEOUT_MS = 4500;
 const GOOGLE_TTS_TIMEOUT_MS = 4500;
+const PREVIEW_MAX_TEXT_LENGTH = 180;
 
 const voiceSchema = z.object({
   text: z.string().trim().min(1).max(1000),
   character: z.enum(BUDDY_CHARACTERS).default("pip"),
   language: z.enum(BUDDY_LANGUAGES).default("en"),
   mood: z
-    .enum(["chill", "annoyed", "stressed", "frustrated", "meltdown", "happy"])
+    .enum([
+      "chill",
+      "annoyed",
+      "stressed",
+      "frustrated",
+      "meltdown",
+      "happy",
+      "hyped",
+    ])
     .optional(),
   rate: z.number().min(0.5).max(2.0).optional(),
   pitch: z.number().min(0.5).max(2.0).optional(),
   frustrationScore: z.number().min(0).max(100).optional(),
+  preview: z.boolean().optional(),
 });
 
 function escapeSsmlText(input: string): string {
@@ -99,18 +104,28 @@ async function synthesizeTagalogWithGoogle(text: string): Promise<Buffer> {
 
 export async function POST(request: Request) {
   const user = await getRequestUser(request);
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
   const parsed = voiceSchema.safeParse(body);
+  if (!user) {
+    const isAllowedPreview =
+      parsed.success &&
+      parsed.data.preview === true &&
+      parsed.data.text.length <= PREVIEW_MAX_TEXT_LENGTH;
+    if (!isAllowedPreview) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Text is required for speech synthesis." },
@@ -118,7 +133,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { text, character, language } = parsed.data;
+  const { text, character, language, mood } = parsed.data;
   const spokenText = formatSpeechText(text, language);
 
   if (language === "tl") {
@@ -142,11 +157,7 @@ export async function POST(request: Request) {
   }
 
   const escapedText = escapeSsmlText(spokenText);
-  // Keep SSML rate neutral so client audio.playbackRate applies the exact +0.2 speed boost consistently
-  const prosody = {
-    rate: "+0%",
-    pitch: EDGE_PITCH_OFFSET[character] ?? "+0%",
-  };
+  const prosody = getEdgeVoiceProsody(character, mood);
 
   let lastReason = "Edge TTS synthesis failed";
   for (const voiceName of ENGLISH_VOICE_CANDIDATES[character]) {
