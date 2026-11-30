@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { useBuddyVoice } from "@/hooks/useBuddyVoice";
 import {
   BUDDY_NAMES,
+  normalizeBuddyCharacter,
   type BuddyCharacter,
   type BuddyLanguage,
   type BuddyMode,
@@ -135,7 +136,9 @@ export default function ResultsPage() {
     results?.closingReaction?.line?.trim() ||
     "Quiz complete! Check your review below to see how you did.";
   const closingMood: BuddyVisualMood = results?.closingReaction?.mood ?? "chill";
-  const buddyCharacter: BuddyCharacter = results?.buddyCharacter ?? "pip";
+  const buddyCharacter: BuddyCharacter = normalizeBuddyCharacter(
+    results?.buddyCharacter
+  );
   const buddyMode: BuddyMode = results?.buddyMode ?? "patient";
   const buddyLanguage: BuddyLanguage = results?.buddyLanguage ?? "en";
   const buddyName = BUDDY_NAMES[buddyCharacter];
@@ -382,12 +385,12 @@ export default function ResultsPage() {
                       idx >= 3 ? "deferred-review-card" : ""
                     }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="min-w-0 flex-1 max-w-none text-left text-pretty text-base leading-snug font-medium text-foreground tabular-nums">
+                    <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+                      <h3 className="w-full min-w-0 flex-1 max-w-none text-left text-pretty text-base leading-snug font-medium text-foreground tabular-nums">
                         {attempt.orderIndex + 1}. {attempt.prompt}
                       </h3>
                       <span
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-[6px] border px-2.5 py-1 text-xs font-medium tabular-nums ${
+                        className={`inline-flex self-start shrink-0 items-center gap-1 rounded-[6px] border px-2.5 py-1 text-xs font-medium tabular-nums ${
                           attempt.isCorrect
                             ? "border-success-border bg-success-surface text-success"
                             : "border-destructive-border bg-destructive-surface text-destructive"

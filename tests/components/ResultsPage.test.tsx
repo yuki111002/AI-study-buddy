@@ -225,6 +225,17 @@ describe("ResultsPage voice playback", () => {
 
     expect(secondPrompt.className).not.toContain("max-w-[65ch]");
     expect(secondPrompt.className).toContain("max-w-none");
+    expect(secondPrompt.className).toContain("w-full");
+
+    const questionHeader = secondPrompt.parentElement!;
+    expect(questionHeader.className).toContain("flex-col-reverse");
+    expect(questionHeader.className).toContain("sm:flex-row");
+    expect(questionHeader.className).toContain("sm:items-start");
+    expect(questionHeader.className).toContain("sm:justify-between");
+
+    const missedBadge = screen.getByText(/Missed · Frustration 20%/i);
+    expect(missedBadge.className).toContain("self-start");
+    expect(missedBadge.className).toContain("shrink-0");
 
     const explanationP = screen.getByText(/Because C\./i).closest("p")!;
     expect(explanationP.className).not.toContain("max-w-[65ch]");
@@ -274,5 +285,58 @@ describe("ResultsPage voice playback", () => {
 
     expect(firstCard.className).not.toContain("deferred-review-card");
     expect(fourthCard.className).toContain("deferred-review-card");
+  });
+
+  it("uses the dynamic buddy name (Nanay said: / Tatay said:) in question-by-question review cards", async () => {
+    const sampleAttempt = {
+      id: "att_nanay",
+      questionId: "q_1",
+      orderIndex: 0,
+      prompt: "Who wrote Noli Me Tangere?",
+      options: ["Rizal", "Bonifacio", "Mabini", "Luna"],
+      selectedIndex: 0,
+      correctIndex: 0,
+      isCorrect: true,
+      frustrationAfter: 0,
+      moodAfter: "chill",
+      buddyLine: "Magaling, anak!",
+      explanation: "Jose Rizal wrote Noli Me Tangere.",
+    };
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...MOCK_RESULTS,
+            buddyCharacter: "nanay",
+            attempts: [sampleAttempt],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...MOCK_RESULTS,
+            sessionId: "sess_tatay",
+            buddyCharacter: "tatay",
+            attempts: [{ ...sampleAttempt, id: "att_tatay", buddyLine: "Ayos, anak!" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    const { unmount } = render(<ResultsPage />);
+    const nanayLine = await screen.findByText(/Nanay said:/i);
+    expect(nanayLine).toBeInTheDocument();
+    expect(nanayLine.textContent).toContain("Magaling, anak!");
+    expect(screen.queryByText(/Pip said:/i)).not.toBeInTheDocument();
+    unmount();
+
+    render(<ResultsPage />);
+    const tatayLine = await screen.findByText(/Tatay said:/i);
+    expect(tatayLine).toBeInTheDocument();
+    expect(tatayLine.textContent).toContain("Ayos, anak!");
+    expect(screen.queryByText(/Pip said:/i)).not.toBeInTheDocument();
   });
 });
