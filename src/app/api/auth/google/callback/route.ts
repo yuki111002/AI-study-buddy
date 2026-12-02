@@ -7,6 +7,7 @@ import {
   signSessionToken,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { sanitizePlainText } from "@/lib/sanitize";
 
 interface GoogleTokenResponse {
   access_token?: string;
@@ -141,11 +142,11 @@ export async function GET(request: Request) {
   }
 
   const normalizedEmail = profile.email.trim().toLowerCase();
-  const displayName = (
-    profile.name?.trim() ||
-    normalizedEmail.split("@")[0] ||
-    "Student"
-  ).slice(0, 80);
+  const displayName =
+    sanitizePlainText(
+      profile.name?.trim() || normalizedEmail.split("@")[0] || "Student",
+      80
+    ) || "Student";
 
   let user = await prisma.user.findUnique({
     where: { googleId: profile.sub },

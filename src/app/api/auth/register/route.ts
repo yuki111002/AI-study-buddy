@@ -7,10 +7,14 @@ import {
   signSessionToken,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { sanitizePlainText } from "@/lib/sanitize";
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
-  email: z.string().trim().email("Enter a valid email address"),
+  name: z
+    .string()
+    .transform((v) => sanitizePlainText(v, 80))
+    .pipe(z.string().min(2, "Name must be at least 2 characters").max(80)),
+  email: z.string().trim().email("Enter a valid email address").max(254),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -45,13 +49,29 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await hashPassword(parsed.data.password);
-  const user = await prisma.user.create({
-    data: {
-      name: parsed.data.name,
-      email: normalizedEmail,
-      passwordHash,
-    },
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: {
+        name: parsed.data.name,
+        email: normalizedEmail,
+        passwordHash,
+      },
+    });
+  } catch (err) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "An account with that email already exists." },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 
   const token = await signSessionToken({
     userId: user.id,

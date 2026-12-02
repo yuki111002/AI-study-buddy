@@ -106,7 +106,7 @@ export function Modal({
       ref={backdropRef}
       aria-hidden={open ? undefined : true}
       inert={open ? undefined : true}
-      className={`fixed inset-0 z-50 flex min-h-dvh items-center justify-center overflow-hidden overscroll-contain bg-black/50 p-4 backdrop-blur-xs ${
+      className={`fixed inset-0 z-50 flex min-h-dvh items-center justify-center overflow-hidden overscroll-contain bg-black/50 py-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-xs ${
         open
           ? "animate-backdrop-in"
           : "animate-backdrop-out pointer-events-none"

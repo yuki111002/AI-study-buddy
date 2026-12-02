@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -18,6 +18,12 @@ import {
 import { AppNav } from "@/components/AppNav";
 import { StudySpiritSvg, getMascotImageSrc } from "@/components/CornerBuddy";
 import { Skeleton } from "@/components/Skeleton";
+import {
+  AI_FETCH_TIMEOUT_MS,
+  DEFAULT_FETCH_TIMEOUT_MS,
+  fetchWithTimeout,
+  getFriendlyFetchError,
+} from "@/lib/fetch-with-timeout";
 import {
   BUDDY_NAMES,
   type BuddyCharacter,
@@ -69,19 +75,22 @@ export default function DashboardPage() {
     deckId: string;
     type: "retake" | "regenerate";
   } | null>(null);
+  const actionLockRef = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function handleDeckAction(
     deckId: string,
     type: "retake" | "regenerate"
   ) {
-    if (busyAction) return;
+    if (busyAction || actionLockRef.current) return;
+    actionLockRef.current = true;
     setBusyAction({ deckId, type });
     setActionError(null);
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/decks/${encodeURIComponent(deckId)}/${type}`,
-        { method: "POST" }
+        { method: "POST" },
+        type === "regenerate" ? AI_FETCH_TIMEOUT_MS : DEFAULT_FETCH_TIMEOUT_MS
       );
       const body = (await res.json().catch(() => ({}))) as {
         sessionId?: string;
@@ -98,8 +107,9 @@ export default function DashboardPage() {
       router.push(`/quiz/${body.sessionId}`);
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : "Action failed. Please try again."
+        getFriendlyFetchError(err, "Action failed. Please try again.")
       );
+      actionLockRef.current = false;
       setBusyAction(null);
     }
   }
@@ -108,14 +118,16 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/dashboard", { cache: "no-store" });
+      const res = await fetchWithTimeout("/api/dashboard", {
+        cache: "no-store",
+      });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? "Failed to load dashboard.");
       }
       setData((await res.json()) as DashboardData);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load dashboard.");
+      setError(getFriendlyFetchError(err, "Unable to load dashboard."));
     } finally {
       setLoading(false);
     }
@@ -140,11 +152,11 @@ export default function DashboardPage() {
         {/* Header + Compact Active Study Buddy Strip */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="min-w-0">
-            <h1 className="text-balance break-words text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[32px]">
+            <h1 className="text-balance break-words text-[1.75rem] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[2rem]">
               Study dashboard
             </h1>
             {data?.user.name && (
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 truncate text-sm text-muted-foreground">
                 Signed in as {data.user.name}
               </p>
             )}
@@ -267,7 +279,7 @@ export default function DashboardPage() {
                   />
                   <span>Quizzes completed</span>
                 </div>
-                <p className="mt-2 text-[32px] leading-none font-medium text-foreground tabular-nums">
+                <p className="mt-2 text-[2rem] leading-none font-medium text-foreground tabular-nums">
                   {data.stats.quizzesCompleted}
                 </p>
               </div>
@@ -283,7 +295,7 @@ export default function DashboardPage() {
                   />
                   <span>Average score</span>
                 </div>
-                <p className="mt-2 text-[32px] leading-none font-medium text-foreground tabular-nums">
+                <p className="mt-2 text-[2rem] leading-none font-medium text-foreground tabular-nums">
                   {data.stats.averageScore}%
                 </p>
                 <div
@@ -311,7 +323,7 @@ export default function DashboardPage() {
                   />
                   <span>Peak frustration survived</span>
                 </div>
-                <p className="mt-2 text-[32px] leading-none font-medium text-foreground tabular-nums">
+                <p className="mt-2 text-[2rem] leading-none font-medium text-foreground tabular-nums">
                   {data.stats.peakFrustrationSurvived}%
                 </p>
                 <div

@@ -4,8 +4,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Check, FileText, Loader2, Upload, X } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
+import {
+  AI_FETCH_TIMEOUT_MS,
+  fetchWithTimeout,
+  getFriendlyFetchError,
+} from "@/lib/fetch-with-timeout";
 
 const MAX_CLIENT_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (fits under Vercel's 4.5 MB request body limit)
+const CREATE_DRAFT_STORAGE_KEY = "studybuddy_create_draft";
 const GENERATION_STAGES = [
   "Reading your notes...",
   "Crafting 10 questions...",
@@ -19,17 +25,67 @@ function getStageIndex(elapsedSeconds: number): number {
   return 2;
 }
 
+function readCreateDraft(): { topic?: string; notes?: string } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage?.getItem(CREATE_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { topic?: unknown; notes?: unknown };
+    return {
+      topic: typeof parsed.topic === "string" ? parsed.topic : undefined,
+      notes: typeof parsed.notes === "string" ? parsed.notes : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCreateDraft(topic: string, notes: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (!topic.trim() && !notes.trim()) {
+      window.sessionStorage?.removeItem(CREATE_DRAFT_STORAGE_KEY);
+    } else {
+      window.sessionStorage?.setItem(
+        CREATE_DRAFT_STORAGE_KEY,
+        JSON.stringify({ topic, notes })
+      );
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
 function CreateQuizContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const submitLockRef = useRef(false);
+  const queryTopic = searchParams.get("topic");
 
-  const [topic, setTopic] = useState(searchParams.get("topic") ?? "");
-  const [notes, setNotes] = useState("");
+  const [topic, setTopic] = useState(() => {
+    if (queryTopic) return queryTopic;
+    return readCreateDraft()?.topic ?? "";
+  });
+  const [notes, setNotes] = useState(() => readCreateDraft()?.notes ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    writeCreateDraft(topic, notes);
+  }, [topic, notes]);
+
+  useEffect(() => {
+    if (!generating) return;
+    function handleBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [generating]);
 
   useEffect(() => {
     if (!generating) return;
@@ -65,6 +121,7 @@ function CreateQuizContent() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (generating || submitLockRef.current) return;
     setError(null);
 
     if (!notes.trim() && !file) {
@@ -77,6 +134,7 @@ function CreateQuizContent() {
       return;
     }
 
+    submitLockRef.current = true;
     setElapsedSeconds(0);
     setGenerating(true);
     try {
@@ -87,10 +145,14 @@ function CreateQuizContent() {
         formData.set("file", file);
       }
 
-      const res = await fetch("/api/quiz/generate", {
-        method: "POST",
-        body: formData,
-      });
+      const res = await fetchWithTimeout(
+        "/api/quiz/generate",
+        {
+          method: "POST",
+          body: formData,
+        },
+        AI_FETCH_TIMEOUT_MS
+      );
       const data = (await res.json().catch(() => ({}))) as {
         sessionId?: string;
         error?: string;
@@ -105,10 +167,17 @@ function CreateQuizContent() {
         return;
       }
 
+      writeCreateDraft("", "");
       router.push(`/quiz/${data.sessionId}`);
-    } catch {
-      setError("Network error while generating quiz. Please try again.");
+    } catch (err) {
+      setError(
+        getFriendlyFetchError(
+          err,
+          "Network error while generating quiz. Please try again."
+        )
+      );
     } finally {
+      submitLockRef.current = false;
       setGenerating(false);
     }
   }
@@ -143,7 +212,7 @@ function CreateQuizContent() {
 
           <div className="p-6 sm:p-8">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h1 className="text-balance text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground">
+              <h1 className="text-balance text-[1.75rem] leading-[1.15] font-medium tracking-[-0.01em] text-foreground">
                 Create a new quiz
               </h1>
               <span className="text-xs font-medium text-muted-foreground tabular-nums">

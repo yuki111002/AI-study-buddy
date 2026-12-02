@@ -683,4 +683,34 @@ describe("quiz lifecycle API routes", () => {
     const statuses = [r1.status, r2.status].sort();
     expect(statuses).toEqual([200, 409]);
   });
+
+  it("sanitizes script/HTML tags out of quiz topic titles and rejects script-only topics", async () => {
+    const cookie = await authCookie("user_1");
+
+    const scriptOnly = await generatePost(
+      new Request("http://localhost/api/quiz/generate", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: "<script>alert(1)</script>",
+          notes: "Mitochondria make ATP.",
+        }),
+      })
+    );
+    expect(scriptOnly.status).toBe(400);
+
+    mockGenerateQuizQuestions.mockResolvedValueOnce(makeTenGeneratedQuestions());
+    const mixed = await generatePost(
+      new Request("http://localhost/api/quiz/generate", {
+        method: "POST",
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: '<script>evil()</script>Cell <b>Biology</b>',
+          notes: "Mitochondria make ATP.",
+        }),
+      })
+    );
+    expect(mixed.status).toBe(201);
+    expect(store.decks.get("deck_1")?.title).toBe("Cell Biology");
+  });
 });

@@ -8,6 +8,7 @@ import {
 } from "@/lib/note-parser";
 import { generateQuizQuestions } from "@/lib/ai";
 import { QUIZ_QUESTION_COUNT } from "@/lib/frustration";
+import { sanitizePlainText } from "@/lib/sanitize";
 
 export async function POST(request: Request) {
   const user = await getRequestUser(request);
@@ -64,9 +65,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const finalTopic =
-    topic ||
-    (file ? file.name.replace(/\.(txt|pdf)$/i, "") : "Study Quiz").slice(0, 120);
+  const sanitizedTopic = sanitizePlainText(topic, 120);
+  const sanitizedFileName = file
+    ? sanitizePlainText(file.name.replace(/\.(txt|pdf)$/i, ""), 120)
+    : "";
+  const finalTopic = topic
+    ? sanitizedTopic
+    : sanitizedFileName || "Study Quiz";
 
   if (finalTopic.length < 2) {
     return NextResponse.json(

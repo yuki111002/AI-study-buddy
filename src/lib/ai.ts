@@ -65,6 +65,7 @@ const RATE_LIMIT_ERROR_MESSAGE =
 
 // shortcut: 2400ms timeout falls back to varied mood-aware explanations if the LLM lags; raise if streaming is added
 const REACTION_TIMEOUT_MS = 2400;
+const GENERATION_TIMEOUT_MS = 50_000;
 
 interface CallAiOptions {
   temperature?: number;
@@ -233,7 +234,10 @@ export async function generateQuizQuestions(input: {
   ].join("\n");
 
   const userPrompt = `Topic: ${input.topic}\n\nStudy Notes:\n${truncatedSource}`;
-  const raw = await callAiJson(systemPrompt, userPrompt, { temperature: 0.4 });
+  const raw = await callAiJson(systemPrompt, userPrompt, {
+    temperature: 0.4,
+    timeoutMs: GENERATION_TIMEOUT_MS,
+  });
   return parseQuizQuestionsJson(raw);
 }
 

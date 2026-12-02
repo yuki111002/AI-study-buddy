@@ -11,6 +11,12 @@ import {
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { Skeleton } from "@/components/Skeleton";
+import {
+  fetchWithTimeout,
+  getFriendlyFetchError,
+} from "@/lib/fetch-with-timeout";
+
+const ATTEMPTS_SEARCH_STORAGE_KEY = "studybuddy_attempts_search";
 
 interface AttemptsResponse {
   user: { id: string; name: string; email: string };
@@ -40,22 +46,39 @@ export default function AttemptsPage() {
   const [data, setData] = useState<AttemptsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.sessionStorage?.getItem(ATTEMPTS_SEARCH_STORAGE_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (searchQuery) {
+        window.sessionStorage?.setItem(ATTEMPTS_SEARCH_STORAGE_KEY, searchQuery);
+      } else {
+        window.sessionStorage?.removeItem(ATTEMPTS_SEARCH_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [searchQuery]);
 
   async function loadAttempts() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/attempts", { cache: "no-store" });
+      const res = await fetchWithTimeout("/api/attempts", { cache: "no-store" });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? "Failed to load quiz attempts.");
       }
       setData((await res.json()) as AttemptsResponse);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to load quiz attempts."
-      );
+      setError(getFriendlyFetchError(err, "Unable to load quiz attempts."));
     } finally {
       setLoading(false);
     }
@@ -88,7 +111,7 @@ export default function AttemptsPage() {
             Dashboard
           </Link>
           <div className="min-w-0 space-y-1">
-            <h1 className="text-balance break-words text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[32px]">
+            <h1 className="text-balance break-words text-[1.75rem] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[2rem]">
               Quiz attempts
             </h1>
             <p className="max-w-[65ch] text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -197,7 +220,7 @@ export default function AttemptsPage() {
 
                 {filteredAttempts.length === 0 ? (
                   <div className="animate-card-enter rounded-[12px] border border-border bg-card p-8 text-center">
-                    <p className="text-sm font-medium text-foreground">
+                    <p className="break-words [overflow-wrap:anywhere] text-sm font-medium text-foreground">
                       No attempts match &ldquo;{searchQuery.trim()}&rdquo;
                     </p>
                     <button

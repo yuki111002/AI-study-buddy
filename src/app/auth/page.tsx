@@ -5,7 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { StudySpiritSvg } from "@/components/CornerBuddy";
+import {
+  fetchWithTimeout,
+  getFriendlyFetchError,
+  isNetworkOrTimeoutError,
+} from "@/lib/fetch-with-timeout";
 import type { BuddyVisualMood } from "@/lib/frustration";
+import { sanitizePlainText } from "@/lib/sanitize";
+import { getStoredTheme, subscribeSystemTheme } from "@/lib/theme";
 
 function safeNextPath(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
@@ -87,7 +94,10 @@ function AuthFormContent() {
     rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
       ? `/api/auth/google?next=${encodeURIComponent(rawNext)}`
       : "/api/auth/google";
-  const initialError = searchParams.get("error");
+  const rawInitialError = searchParams.get("error");
+  const initialError = rawInitialError
+    ? sanitizePlainText(rawInitialError, 240) || null
+    : null;
 
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [name, setName] = useState("");
@@ -103,9 +113,15 @@ function AuthFormContent() {
   const [submitting, setSubmitting] = useState(false);
 
   const cooldownUntilRef = useRef<number | null>(null);
+  const submitLockRef = useRef(false);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = getStoredTheme();
+    return subscribeSystemTheme();
+  }, []);
 
   useEffect(() => {
     const storedUntil = readStoredCooldownUntil();
@@ -184,7 +200,7 @@ function AuthFormContent() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting || isCoolingDown) return;
+    if (submitting || isCoolingDown || submitLockRef.current) return;
     setError(null);
     setInvalidField(null);
 
@@ -212,6 +228,7 @@ function AuthFormContent() {
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const endpoint = isRegister ? "/api/auth/register" : "/api/auth/login";
@@ -219,7 +236,7 @@ function AuthFormContent() {
         ? { name: name.trim(), email: trimmedEmail, password }
         : { email: trimmedEmail, password };
 
-      const res = await fetch(endpoint, {
+      const res = await fetchWithTimeout(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -235,9 +252,14 @@ function AuthFormContent() {
 
       router.push(nextPath);
       router.refresh();
-    } catch {
-      recordFailure("Network error. Please try again.");
+    } catch (err) {
+      if (isNetworkOrTimeoutError(err)) {
+        setError(getFriendlyFetchError(err, "Network error. Please try again."));
+      } else {
+        recordFailure("Network error. Please try again.");
+      }
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   }
@@ -258,7 +280,7 @@ function AuthFormContent() {
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5 sm:px-8">
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center text-[0.9375rem] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           StudyBuddy
         </Link>
@@ -297,7 +319,7 @@ function AuthFormContent() {
             <div className="p-6 sm:p-8">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <h1 className="text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground">
+                  <h1 className="text-[1.75rem] leading-[1.15] font-medium tracking-[-0.01em] text-foreground">
                     {isRegister ? "Start your first deck" : "Sign in to your decks"}
                   </h1>
                   <p className="mt-1.5 text-sm text-muted-foreground">
@@ -321,17 +343,17 @@ function AuthFormContent() {
                   id="pip-error-bubble"
                   data-testid="pip-error-bubble"
                   role="alert"
-                  className="animate-error-shake relative mt-5 rounded-2xl border border-destructive-border bg-destructive-surface px-4 py-3 text-sm font-medium text-destructive shadow-md md:absolute md:top-8 md:left-[calc(100%+14px)] md:z-20 md:mt-0 md:w-64"
+                  className="pip-error-bubble animate-error-shake relative mt-5 break-words [overflow-wrap:anywhere] rounded-2xl border border-destructive-border bg-destructive-surface px-4 py-3 text-sm font-medium text-destructive shadow-md md:absolute md:top-8 md:left-[calc(100%+14px)] md:z-20 md:mt-0 md:w-64"
                 >
                   {/* Mobile top-pointing tail */}
                   <span
                     aria-hidden="true"
-                    className="absolute -top-1.5 right-6 h-3 w-3 rotate-45 border-t border-l border-destructive-border bg-destructive-surface md:hidden"
+                    className="pip-error-tail-mobile absolute -top-1.5 right-6 h-3 w-3 rotate-45 border-t border-l border-destructive-border bg-destructive-surface md:hidden"
                   />
                   {/* Desktop left-pointing tail aimed at Pip */}
                   <span
                     aria-hidden="true"
-                    className="hidden h-3 w-3 rotate-45 border-b border-l border-destructive-border bg-destructive-surface md:absolute md:top-6 md:-left-1.5 md:block"
+                    className="pip-error-tail-desktop hidden h-3 w-3 rotate-45 border-b border-l border-destructive-border bg-destructive-surface md:absolute md:top-6 md:-left-1.5 md:block"
                   />
                   <span className="text-xs font-semibold uppercase tracking-wide tabular-nums opacity-85">
                     Pip ({failedTries}/{MAX_TRIES})
@@ -370,6 +392,7 @@ function AuthFormContent() {
                       type="text"
                       required
                       minLength={2}
+                      maxLength={80}
                       autoComplete="name"
                       aria-invalid={invalidField === "name" ? "true" : "false"}
                       aria-describedby={
@@ -401,6 +424,7 @@ function AuthFormContent() {
                     type="email"
                     inputMode="email"
                     required
+                    maxLength={254}
                     autoComplete="email"
                     aria-invalid={invalidField === "email" ? "true" : "false"}
                     aria-describedby={
@@ -432,6 +456,7 @@ function AuthFormContent() {
                       type={showPassword ? "text" : "password"}
                       required
                       minLength={isRegister ? 8 : 1}
+                      maxLength={128}
                       autoComplete={
                         isRegister ? "new-password" : "current-password"
                       }

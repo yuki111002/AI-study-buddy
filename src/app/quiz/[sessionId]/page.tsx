@@ -16,6 +16,10 @@ import { Modal } from "@/components/Modal";
 import { Skeleton } from "@/components/Skeleton";
 import { useBuddyVoice, unlockBuddyAudio } from "@/hooks/useBuddyVoice";
 import {
+  fetchWithTimeout,
+  getFriendlyFetchError,
+} from "@/lib/fetch-with-timeout";
+import {
   BUDDY_NAMES,
   type BuddyCharacter,
   type BuddyLanguage,
@@ -97,6 +101,7 @@ export default function QuizPage() {
   const [submitting, setSubmitting] = useState(false);
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const submitLockRef = useRef(false);
+  const nextLockRef = useRef(false);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [visualMood, setVisualMood] = useState<BuddyVisualMood>("chill");
   const [dialogue, setDialogue] = useState(
@@ -153,9 +158,12 @@ export default function QuizPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/quiz/${encodeURIComponent(sessionId)}`, {
-        cache: "no-store",
-      });
+      const res = await fetchWithTimeout(
+        `/api/quiz/${encodeURIComponent(sessionId)}`,
+        {
+          cache: "no-store",
+        }
+      );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? "Unable to load quiz session.");
@@ -173,7 +181,7 @@ export default function QuizPage() {
         );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load quiz.");
+      setError(getFriendlyFetchError(err, "Failed to load quiz."));
     } finally {
       setLoading(false);
     }
@@ -181,6 +189,16 @@ export default function QuizPage() {
 
   useEffect(() => {
     void loadSession();
+  }, [loadSession]);
+
+  useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        void loadSession();
+      }
+    }
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
   }, [loadSession]);
 
   useEffect(() => {
@@ -208,7 +226,7 @@ export default function QuizPage() {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/quiz/${encodeURIComponent(sessionId)}/answer`,
         {
           method: "POST",
@@ -283,7 +301,7 @@ export default function QuizPage() {
         { buddyMode: data.buddyMode ?? quiz.buddyMode ?? "patient" }
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not grade answer.");
+      setError(getFriendlyFetchError(err, "Could not grade answer."));
     } finally {
       submitLockRef.current = false;
       setPendingIndex(null);
@@ -292,30 +310,43 @@ export default function QuizPage() {
   }
 
   async function handleNext() {
-    if (loading || !feedback) return;
-    stop();
-    setDialogue("");
-    setVisualMood(feedback.moodState);
-    if (feedback.isCompleted) {
-      unlockBuddyAudio();
-      router.push(`/results/${sessionId}`);
-      return;
-    }
-    if (feedback.nextQuestion) {
-      const nextQ = feedback.nextQuestion;
-      const nextIdx = feedback.currentIndex;
-      setQuiz((prev) =>
-        prev
-          ? {
-              ...prev,
-              currentQuestion: nextQ,
-              session: {
-                ...prev.session,
-                currentIndex: nextIdx,
-              },
-            }
-          : prev
-      );
+    if (loading || !feedback || nextLockRef.current) return;
+    nextLockRef.current = true;
+    try {
+      stop();
+      setDialogue("");
+      setVisualMood(feedback.moodState);
+      if (feedback.isCompleted) {
+        unlockBuddyAudio();
+        router.push(`/results/${sessionId}`);
+        return;
+      }
+      if (feedback.nextQuestion) {
+        const nextQ = feedback.nextQuestion;
+        const nextIdx = feedback.currentIndex;
+        setQuiz((prev) =>
+          prev
+            ? {
+                ...prev,
+                currentQuestion: nextQ,
+                session: {
+                  ...prev.session,
+                  currentIndex: nextIdx,
+                },
+              }
+            : prev
+        );
+        setFeedback(null);
+        setPendingIndex(null);
+        if (isPhoneViewport()) {
+          window.requestAnimationFrame(() => {
+            window.scrollTo({ top: 0, behavior: getScrollBehavior() });
+            document.documentElement.scrollTop = 0;
+          });
+        }
+        return;
+      }
+      await loadSession();
       setFeedback(null);
       setPendingIndex(null);
       if (isPhoneViewport()) {
@@ -324,16 +355,8 @@ export default function QuizPage() {
           document.documentElement.scrollTop = 0;
         });
       }
-      return;
-    }
-    await loadSession();
-    setFeedback(null);
-    setPendingIndex(null);
-    if (isPhoneViewport()) {
-      window.requestAnimationFrame(() => {
-        window.scrollTo({ top: 0, behavior: getScrollBehavior() });
-        document.documentElement.scrollTop = 0;
-      });
+    } finally {
+      nextLockRef.current = false;
     }
   }
 
@@ -410,15 +433,26 @@ export default function QuizPage() {
             {error && (
               <div
                 role="alert"
-                className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive"
+                className="mb-6 flex flex-wrap items-center justify-between gap-3 break-words [overflow-wrap:anywhere] rounded-[12px] border border-destructive/30 bg-destructive/10 p-4 text-sm font-medium text-destructive"
               >
-                <span>{error}</span>
-                <Link
-                  href="/dashboard"
-                  className="inline-flex min-h-11 items-center rounded-[8px] border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97]"
-                >
-                  Back to Dashboard
-                </Link>
+                <span className="min-w-0 flex-1">{error}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!quiz && (
+                    <button
+                      type="button"
+                      onClick={() => void loadSession()}
+                      className="inline-flex min-h-11 items-center rounded-[8px] bg-destructive px-3.5 py-2 text-xs font-medium text-on-destructive transition duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                    >
+                      Retry
+                    </button>
+                  )}
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex min-h-11 items-center rounded-[8px] border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97]"
+                  >
+                    Back to Dashboard
+                  </Link>
+                </div>
               </div>
             )}
 
@@ -427,10 +461,10 @@ export default function QuizPage() {
                 {/* Quiz Header */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-muted-foreground">
+                    <p className="break-words [overflow-wrap:anywhere] text-xs font-medium text-muted-foreground">
                       {quiz.deckTitle}
                     </p>
-                    <h1 className="mt-0.5 text-balance text-2xl leading-tight font-medium tracking-[-0.01em] text-foreground tabular-nums sm:text-[28px]">
+                    <h1 className="mt-0.5 text-balance text-2xl leading-tight font-medium tracking-[-0.01em] text-foreground tabular-nums sm:text-[1.75rem]">
                       Question {questionNumber} of {totalQuestions}
                     </h1>
                   </div>
@@ -489,7 +523,7 @@ export default function QuizPage() {
                   <div className="p-5 sm:p-6">
                     <h2
                       key={quiz.currentQuestion.id}
-                      className="animate-card-enter max-w-[65ch] text-left text-pretty text-lg leading-relaxed font-medium text-foreground sm:text-2xl"
+                      className="animate-card-enter max-w-[65ch] break-words [overflow-wrap:anywhere] text-left text-pretty text-lg leading-relaxed font-medium text-foreground sm:text-2xl"
                     >
                       {quiz.currentQuestion.prompt}
                     </h2>
@@ -567,13 +601,15 @@ export default function QuizPage() {
                                 : "cursor-default"
                             } ${buttonClasses}`}
                           >
-                            <span className="flex items-center gap-3">
+                            <span className="flex min-w-0 flex-1 items-center gap-3">
                               <span
                                 className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-xs font-medium tabular-nums transition-colors duration-200 ease-out ${badgeClasses}`}
                               >
                                 {OPTION_LETTERS[idx]}
                               </span>
-                              <span>{option}</span>
+                              <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+                                {option}
+                              </span>
                             </span>
 
                             <span className="flex shrink-0 items-center gap-2">

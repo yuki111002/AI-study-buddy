@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root,
 [data-theme="violet"] {
@@ -103,6 +104,32 @@
   --color-success-surface: #0b2922;
   --color-success-border: #14533f;
   --color-ring: #a78bfa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-primary: #a78bfa;
+    --color-on-primary: #0b1120;
+    --color-secondary: #c4b5fd;
+    --color-accent: #34d399;
+    --color-background: #0b1120;
+    --color-foreground: #f1f5f9;
+    --color-card: #111827;
+    --color-card-foreground: #f1f5f9;
+    --color-muted: #1e293b;
+    --color-muted-foreground: #94a3b8;
+    --color-border: #263348;
+    --color-destructive: #f87171;
+    --color-on-destructive: #0b1120;
+    --color-destructive-surface: #2a1318;
+    --color-destructive-border: #5f212b;
+    --color-success: #34d399;
+    --color-on-success: #06281e;
+    --color-success-surface: #0b2922;
+    --color-success-border: #14533f;
+    --color-ring: #a78bfa;
+  }
 }
 
 @theme inline {
@@ -590,6 +617,28 @@ h4 {
   background-color: #2b1f09;
   color: #fcd34d;
   border-color: #6b4c11;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .app-nav-header {
+    position: static;
+  }
+
+  .pip-error-bubble {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    width: 100% !important;
+    margin-top: 1.25rem !important;
+  }
+
+  .pip-error-tail-desktop {
+    display: none !important;
+  }
+
+  .pip-error-tail-mobile {
+    display: block !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   CheckCircle2,
   LayoutDashboard,
@@ -16,6 +16,10 @@ import { AppNav } from "@/components/AppNav";
 import { CornerBuddy } from "@/components/CornerBuddy";
 import { Skeleton } from "@/components/Skeleton";
 import { useBuddyVoice } from "@/hooks/useBuddyVoice";
+import {
+  fetchWithTimeout,
+  getFriendlyFetchError,
+} from "@/lib/fetch-with-timeout";
 import {
   BUDDY_NAMES,
   normalizeBuddyCharacter,
@@ -68,18 +72,22 @@ export default function ResultsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const retryLockRef = useRef(false);
   const [retryError, setRetryError] = useState<string | null>(null);
   const { speak, stop, isSpeaking, muted, toggleMute, autoplayBlocked } =
     useBuddyVoice();
+  const stopVoiceRef = useRef(stop);
+  stopVoiceRef.current = stop;
   const autoSpokenSessionRef = useRef<string | null>(null);
 
   async function handleRetryQuiz() {
-    if (!results || retrying) return;
+    if (!results || retrying || retryLockRef.current) return;
+    retryLockRef.current = true;
     stop();
     setRetrying(true);
     setRetryError(null);
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/decks/${encodeURIComponent(results.deckId)}/retake`,
         { method: "POST" }
       );
@@ -93,44 +101,39 @@ export default function ResultsPage() {
       router.push(`/quiz/${body.sessionId}`);
     } catch (err) {
       setRetryError(
-        err instanceof Error ? err.message : "Could not restart this quiz."
+        getFriendlyFetchError(err, "Could not restart this quiz.")
       );
+      retryLockRef.current = false;
       setRetrying(false);
     }
   }
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch(
-          `/api/quiz/${encodeURIComponent(sessionId)}/results`,
-          { cache: "no-store" }
-        );
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { error?: string };
-          throw new Error(body.error ?? "Unable to load results.");
-        }
-        const data = (await res.json()) as ResultsResponse;
-        if (active) {
-          setResults(data);
-        }
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : "Failed to load results.");
-        }
-      } finally {
-        if (active) setLoading(false);
+  const loadResults = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchWithTimeout(
+        `/api/quiz/${encodeURIComponent(sessionId)}/results`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? "Unable to load results.");
       }
+      setResults((await res.json()) as ResultsResponse);
+    } catch (err) {
+      setError(getFriendlyFetchError(err, "Failed to load results."));
+    } finally {
+      setLoading(false);
     }
-    void load();
+  }, [sessionId]);
+
+  useEffect(() => {
+    void loadResults();
     return () => {
-      active = false;
-      stop();
+      stopVoiceRef.current();
     };
-  }, [sessionId, stop]);
+  }, [loadResults]);
 
   const closingLine =
     results?.closingReaction?.line?.trim() ||
@@ -219,9 +222,24 @@ export default function ResultsPage() {
         {error && !loading && (
           <div
             role="alert"
-            className="rounded-[12px] border border-destructive/30 bg-destructive/10 p-5 text-sm font-medium text-destructive"
+            className="flex flex-wrap items-center justify-between gap-4 break-words [overflow-wrap:anywhere] rounded-[12px] border border-destructive/30 bg-destructive/10 p-5 text-sm font-medium text-destructive"
           >
-            {error}
+            <span className="min-w-0 flex-1">{error}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void loadResults()}
+                className="min-h-11 rounded-[8px] bg-destructive px-4 py-2 text-xs font-medium text-on-destructive transition duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+              >
+                Retry
+              </button>
+              <Link
+                href="/dashboard"
+                className="inline-flex min-h-11 items-center rounded-[8px] border border-border bg-card px-4 py-2 text-xs font-medium text-foreground transition duration-150 ease-out hover:bg-muted active:scale-[0.97]"
+              >
+                Dashboard
+              </Link>
+            </div>
           </div>
         )}
 
@@ -250,27 +268,27 @@ export default function ResultsPage() {
 
               <div className="grid grid-cols-1 items-center gap-6 p-5 sm:p-6 lg:grid-cols-2">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-muted-foreground">
+                  <p className="break-words [overflow-wrap:anywhere] text-xs font-medium text-muted-foreground">
                     Quiz complete · {results.deckTitle}
                   </p>
-                  <h1 className="mt-1 text-balance text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground tabular-nums sm:text-[36px]">
+                  <h1 className="mt-1 text-balance text-[1.75rem] leading-[1.15] font-medium tracking-[-0.01em] text-foreground tabular-nums sm:text-[2.25rem]">
                     You scored {results.score}/{results.totalQuestions} ({percent}%)
                   </h1>
 
                   <div className="mt-5 grid grid-cols-2 gap-3">
-                    <div className="rounded-[8px] border border-border bg-background p-4">
+                    <div className="min-w-0 rounded-[8px] border border-border bg-background p-4">
                       <span className="text-xs font-normal text-muted-foreground">
                         Final score
                       </span>
-                      <p className="mt-1.5 text-[28px] leading-none font-medium text-foreground tabular-nums">
+                      <p className="mt-1.5 text-[1.75rem] leading-none font-medium text-foreground tabular-nums">
                         {results.score}/{results.totalQuestions}
                       </p>
                     </div>
-                    <div className="rounded-[8px] border border-border bg-background p-4">
+                    <div className="min-w-0 rounded-[8px] border border-border bg-background p-4">
                       <span className="text-xs font-normal text-muted-foreground">
                         Peak frustration
                       </span>
-                      <p className="mt-1.5 text-[28px] leading-none font-medium text-foreground tabular-nums">
+                      <p className="mt-1.5 text-[1.75rem] leading-none font-medium text-foreground tabular-nums">
                         {results.peakFrustration}%
                       </p>
                     </div>
@@ -386,7 +404,7 @@ export default function ResultsPage() {
                     }`}
                   >
                     <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-                      <h3 className="w-full min-w-0 flex-1 max-w-none text-left text-pretty text-base leading-snug font-medium text-foreground tabular-nums">
+                      <h3 className="w-full min-w-0 flex-1 max-w-none break-words [overflow-wrap:anywhere] text-left text-pretty text-base leading-snug font-medium text-foreground tabular-nums">
                         {attempt.orderIndex + 1}. {attempt.prompt}
                       </h3>
                       <span
@@ -411,34 +429,34 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="mt-3 grid gap-2.5 text-sm sm:grid-cols-2">
-                      <div className="rounded-[8px] border border-border bg-background p-3">
+                      <div className="min-w-0 rounded-[8px] border border-border bg-background p-3">
                         <span className="text-xs font-normal text-muted-foreground">
                           Your answer
                         </span>
                         <p
-                          className={`mt-0.5 font-medium ${
+                          className={`mt-0.5 break-words [overflow-wrap:anywhere] font-medium ${
                             attempt.isCorrect ? "text-success" : "text-destructive"
                           }`}
                         >
                           {attempt.options[attempt.selectedIndex] ?? "—"}
                         </p>
                       </div>
-                      <div className="rounded-[8px] border border-border bg-background p-3">
+                      <div className="min-w-0 rounded-[8px] border border-border bg-background p-3">
                         <span className="text-xs font-normal text-muted-foreground">
                           Correct answer
                         </span>
-                        <p className="mt-0.5 font-medium text-success">
+                        <p className="mt-0.5 break-words [overflow-wrap:anywhere] font-medium text-success">
                           {attempt.options[attempt.correctIndex] ?? "—"}
                         </p>
                       </div>
                     </div>
 
                     <div className="mt-3 rounded-[8px] border border-border bg-muted/50 p-3.5 text-sm">
-                      <p className="w-full max-w-none text-left text-pretty leading-relaxed font-normal text-foreground">
+                      <p className="w-full max-w-none break-words [overflow-wrap:anywhere] text-left text-pretty leading-relaxed font-normal text-foreground">
                         <span className="font-medium text-primary">Explanation:</span>{" "}
                         {attempt.explanation}
                       </p>
-                      <p className="mt-1.5 w-full max-w-none text-left text-pretty text-xs leading-relaxed text-muted-foreground">
+                      <p className="mt-1.5 w-full max-w-none break-words [overflow-wrap:anywhere] text-left text-pretty text-xs leading-relaxed text-muted-foreground">
                         {buddyName} said: &ldquo;{attempt.buddyLine}&rdquo;
                       </p>
                     </div>

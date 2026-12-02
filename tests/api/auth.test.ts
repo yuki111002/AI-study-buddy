@@ -179,4 +179,54 @@ describe("auth API routes", () => {
     const data = await res.json();
     expect(data.error).toMatch(/google/i);
   });
+
+  it("sanitizes script/HTML tags out of registration names and rejects script-only names", async () => {
+    const scriptOnly = await registerPost(
+      new Request("http://localhost/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "<script>alert(1)</script>",
+          email: "xss@example.com",
+          password: "Password123!",
+        }),
+      })
+    );
+    expect(scriptOnly.status).toBe(400);
+
+    const mixed = await registerPost(
+      new Request("http://localhost/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: '<img src=x onerror="alert(1)">Mikaela',
+          email: "mikaela@example.com",
+          password: "Password123!",
+        }),
+      })
+    );
+    expect(mixed.status).toBe(201);
+    const data = await mixed.json();
+    expect(data.user.name).toBe("Mikaela");
+  });
+
+  it("returns 409 instead of 500 when concurrent duplicate registrations hit P2002", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    vi.mocked(prisma.user.create).mockRejectedValueOnce(
+      Object.assign(new Error("Unique constraint failed"), { code: "P2002" })
+    );
+
+    const res = await registerPost(
+      new Request("http://localhost/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Race User",
+          email: "race@example.com",
+          password: "Password123!",
+        }),
+      })
+    );
+    expect(res.status).toBe(409);
+  });
 });

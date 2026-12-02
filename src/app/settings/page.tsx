@@ -14,8 +14,18 @@ import { AppNav } from "@/components/AppNav";
 import { StudySpiritSvg } from "@/components/CornerBuddy";
 import { Modal } from "@/components/Modal";
 import { Skeleton } from "@/components/Skeleton";
+import {
+  fetchWithTimeout,
+  getFriendlyFetchError,
+} from "@/lib/fetch-with-timeout";
 import type { BuddyCharacter, BuddyLanguage, BuddyMode } from "@/lib/frustration";
-import { THEMES, applyTheme, getStoredTheme, type ThemeId } from "@/lib/theme";
+import {
+  THEMES,
+  applyTheme,
+  getStoredTheme,
+  subscribeSystemTheme,
+  type ThemeId,
+} from "@/lib/theme";
 
 interface SettingsData {
   name: string;
@@ -100,6 +110,9 @@ export default function SettingsPage() {
   const [savingField, setSavingField] = useState<
     "character" | "mode" | "language" | null
   >(null);
+  const savingLockRef = useRef(false);
+  const passwordLockRef = useRef(false);
+  const logoutLockRef = useRef(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveNonce, setSaveNonce] = useState(0);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -152,22 +165,21 @@ export default function SettingsPage() {
     const saved = getStoredTheme();
     setTheme(saved);
     document.documentElement.dataset.theme = saved;
+    return subscribeSystemTheme(setTheme);
   }, []);
 
   async function loadSettings() {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch("/api/settings", { cache: "no-store" });
+      const res = await fetchWithTimeout("/api/settings", { cache: "no-store" });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? "Unable to load your settings.");
       }
       setSettings((await res.json()) as SettingsData);
     } catch (err) {
-      setLoadError(
-        err instanceof Error ? err.message : "Failed to load settings."
-      );
+      setLoadError(getFriendlyFetchError(err, "Failed to load settings."));
     } finally {
       setLoading(false);
     }
@@ -185,14 +197,15 @@ export default function SettingsPage() {
     },
     field: "character" | "mode" | "language"
   ) {
-    if (!settings || savingField) return;
+    if (!settings || savingField || savingLockRef.current) return;
+    savingLockRef.current = true;
     const previousSettings = settings;
     setSettings({ ...settings, ...patch });
     setSavingField(field);
     setSaveError(null);
     setSaveMessage(null);
     try {
-      const res = await fetch("/api/settings", {
+      const res = await fetchWithTimeout("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
@@ -218,9 +231,10 @@ export default function SettingsPage() {
     } catch (err) {
       setSettings(previousSettings);
       setSaveError(
-        err instanceof Error ? err.message : "Could not save your preference."
+        getFriendlyFetchError(err, "Could not save your preference.")
       );
     } finally {
+      savingLockRef.current = false;
       setSavingField(null);
     }
   }
@@ -232,6 +246,7 @@ export default function SettingsPage() {
 
   async function handleSetPassword(e: React.FormEvent) {
     e.preventDefault();
+    if (settingPassword || passwordLockRef.current) return;
     setPasswordError(null);
     setPasswordSuccess(null);
 
@@ -244,9 +259,10 @@ export default function SettingsPage() {
       return;
     }
 
+    passwordLockRef.current = true;
     setSettingPassword(true);
     try {
-      const res = await fetch("/api/auth/set-password", {
+      const res = await fetchWithTimeout("/api/auth/set-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
@@ -264,22 +280,30 @@ export default function SettingsPage() {
       setPasswordSuccess("Local password saved. You can now sign in with email and password.");
     } catch (err) {
       setPasswordError(
-        err instanceof Error ? err.message : "Could not set local password."
+        getFriendlyFetchError(err, "Could not set local password.")
       );
     } finally {
+      passwordLockRef.current = false;
       setSettingPassword(false);
     }
   }
 
   async function handleLogout() {
+    if (signingOut || logoutLockRef.current) return;
+    logoutLockRef.current = true;
     setSigningOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetchWithTimeout("/api/auth/logout", { method: "POST" });
       setConfirmSignOutOpen(false);
       setClosingSignOut(false);
       router.push("/auth");
       router.refresh();
+    } catch (err) {
+      setSaveError(
+        getFriendlyFetchError(err, "Could not sign out. Please try again.")
+      );
     } finally {
+      logoutLockRef.current = false;
       setSigningOut(false);
     }
   }
@@ -299,7 +323,7 @@ export default function SettingsPage() {
               Dashboard
             </Link>
             <div className="min-w-0 space-y-1">
-              <h1 className="text-balance text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[32px]">
+              <h1 className="text-balance text-[1.75rem] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[2rem]">
                 Settings
               </h1>
               <p className="max-w-[65ch] text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -364,6 +388,15 @@ export default function SettingsPage() {
 
           {settings && !loading && (
             <div className="space-y-6">
+              {saveError && (
+                <div
+                  role="alert"
+                  className="animate-bubble-in sticky top-20 z-20 break-words [overflow-wrap:anywhere] rounded-[12px] border border-destructive-border bg-destructive-surface px-4 py-3 text-xs font-medium text-destructive shadow-md"
+                >
+                  {saveError}
+                </div>
+              )}
+
               {/* Study Buddy Mascot */}
               <section
                 aria-labelledby="settings-mascot-heading"
@@ -394,15 +427,6 @@ export default function SettingsPage() {
                     </span>
                   )}
                 </div>
-
-                {saveError && (
-                  <p
-                    role="alert"
-                    className="animate-bubble-in mt-3 rounded-[8px] border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
-                  >
-                    {saveError}
-                  </p>
-                )}
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {MASCOT_OPTIONS.map((option) => {
@@ -611,13 +635,13 @@ export default function SettingsPage() {
                             : "border-border bg-background text-foreground hover:bg-muted"
                         }`}
                       >
-                        <span className="flex items-center gap-2.5">
+                        <span className="flex min-w-0 items-center gap-2.5">
                           <span
-                            className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                            className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/25"
                             style={{ backgroundColor: item.swatch }}
                             aria-hidden="true"
                           />
-                          <span>{item.label}</span>
+                          <span className="truncate">{item.label}</span>
                         </span>
                         {active && (
                           <Check
@@ -645,7 +669,7 @@ export default function SettingsPage() {
                 </h2>
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-[8px] border border-border bg-background p-4">
+                  <div className="min-w-0 rounded-[8px] border border-border bg-background p-4">
                     <p className="text-xs font-normal text-muted-foreground">
                       Name
                     </p>
@@ -653,7 +677,7 @@ export default function SettingsPage() {
                       {settings.name}
                     </p>
                   </div>
-                  <div className="rounded-[8px] border border-border bg-background p-4">
+                  <div className="min-w-0 rounded-[8px] border border-border bg-background p-4">
                     <p className="text-xs font-normal text-muted-foreground">
                       Email
                     </p>

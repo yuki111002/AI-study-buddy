@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 import { ArrowRight, FileText, Flame, Volume2 } from "lucide-react";
 import { CornerBuddy } from "@/components/CornerBuddy";
 import { unlockBuddyAudio, useBuddyVoice } from "@/hooks/useBuddyVoice";
@@ -11,6 +11,7 @@ import {
   type BuddyCharacter,
   type BuddyVisualMood,
 } from "@/lib/frustration";
+import { getStoredTheme, subscribeSystemTheme } from "@/lib/theme";
 
 const PREVIEW_MOODS: Array<{
   mood: BuddyVisualMood;
@@ -93,6 +94,11 @@ export default function LandingPage() {
   const preview = PREVIEW_MOODS[selectedIndex];
   const buddyName = BUDDY_NAMES[selectedBuddy];
 
+  useEffect(() => {
+    document.documentElement.dataset.theme = getStoredTheme();
+    return subscribeSystemTheme();
+  }, []);
+
   function handlePreviewMouseMove(e: MouseEvent<HTMLDivElement>) {
     if (
       typeof window === "undefined" ||
@@ -140,10 +146,10 @@ export default function LandingPage() {
 
   return (
     <div className="study-sheet-surface min-h-dvh overflow-x-clip text-foreground">
-      <header className="sticky top-3 z-30 mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-[1600px] items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md sm:top-4 sm:mt-4 sm:w-[calc(100%-3rem)] sm:px-6">
+      <header className="app-nav-header sticky top-3 z-30 mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-[1600px] items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md sm:top-4 sm:mt-4 sm:w-[calc(100%-3rem)] sm:px-6">
         <Link
           href="/"
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-[0.9375rem] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           <img
             src="/StudyBuddy-logo.jpg"
@@ -170,9 +176,9 @@ export default function LandingPage() {
             <p className="text-xs font-medium text-muted-foreground tabular-nums">
               10-question study sheets · English &amp; Tagalog voice
             </p>
-            <h1 className="text-balance text-[36px] leading-[1.08] font-medium tracking-[-0.022em] text-foreground sm:text-[52px]">
+            <h1 className="text-balance text-[2.25rem] leading-[1.08] font-medium tracking-[-0.022em] text-foreground sm:text-[3.25rem]">
               Quiz your notes before your study buddy{" "}
-              <span className="relative inline-block whitespace-nowrap">
+              <span className="relative inline-block sm:whitespace-nowrap">
                 <span
                   aria-hidden="true"
                   className="highlighter-stroke pointer-events-none absolute inset-y-0.5 -inset-x-1.5 -rotate-1 rounded-md bg-amber-300/75 dark:bg-amber-400/35"
@@ -292,14 +298,14 @@ export default function LandingPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {PREVIEW_MOODS.map((item, idx) => (
                     <button
                       key={item.mood}
                       type="button"
                       onClick={() => handlePreviewMood(idx)}
                       aria-pressed={selectedIndex === idx}
-                      className={`min-h-11 touch-manipulation whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-medium transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      className={`min-h-11 touch-manipulation rounded-xl border px-3 py-2 text-center text-xs font-medium transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                         selectedIndex === idx ? item.activeClass : item.idleTintClass
                       }`}
                     >

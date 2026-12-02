@@ -4,11 +4,11 @@ import { Flame } from "lucide-react";
 import type { MoodState } from "@/lib/frustration";
 
 const MOOD_COLORS: Record<MoodState, { bar: string; text: string; label: string }> = {
-  chill: { bar: "bg-emerald-500", text: "text-emerald-700", label: "Chill" },
-  annoyed: { bar: "bg-amber-400", text: "text-amber-700", label: "Annoyed" },
-  stressed: { bar: "bg-orange-500", text: "text-orange-700", label: "Stressed" },
-  frustrated: { bar: "bg-rose-500", text: "text-rose-700", label: "Frustrated" },
-  meltdown: { bar: "bg-red-600", text: "text-red-700", label: "Meltdown!" },
+  chill: { bar: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400", label: "Chill" },
+  annoyed: { bar: "bg-amber-400", text: "text-amber-700 dark:text-amber-300", label: "Annoyed" },
+  stressed: { bar: "bg-orange-500", text: "text-orange-700 dark:text-orange-300", label: "Stressed" },
+  frustrated: { bar: "bg-rose-500", text: "text-rose-700 dark:text-rose-300", label: "Frustrated" },
+  meltdown: { bar: "bg-red-600", text: "text-red-700 dark:text-red-400", label: "Meltdown!" },
 };
 
 export function FrustrationMeter({

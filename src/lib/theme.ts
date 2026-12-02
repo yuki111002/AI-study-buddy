@@ -13,14 +13,58 @@ export function isValidTheme(value: unknown): value is ThemeId {
   return THEMES.some((t) => t.id === value);
 }
 
-export function getStoredTheme(): ThemeId {
-  if (typeof window === "undefined") return "violet";
+function getExplicitStoredTheme(): ThemeId | null {
+  if (typeof window === "undefined") return null;
   try {
     const saved = window.localStorage?.getItem(THEME_STORAGE_KEY);
-    return isValidTheme(saved) ? saved : "violet";
+    return isValidTheme(saved) ? saved : null;
   } catch {
-    return "violet";
+    return null;
   }
+}
+
+export function getSystemPreferredTheme(): ThemeId {
+  if (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)")?.matches
+  ) {
+    return "dark";
+  }
+  return "violet";
+}
+
+export function getStoredTheme(): ThemeId {
+  if (typeof window === "undefined") return "violet";
+  return getExplicitStoredTheme() ?? getSystemPreferredTheme();
+}
+
+export function subscribeSystemTheme(
+  onThemeChange?: (theme: ThemeId) => void
+): () => void {
+  if (
+    typeof window === "undefined" ||
+    typeof window.matchMedia !== "function"
+  ) {
+    return () => {};
+  }
+
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (!mq) return () => {};
+  const handleChange = (event: MediaQueryListEvent) => {
+    if (getExplicitStoredTheme() !== null) return;
+    const next: ThemeId = event.matches ? "dark" : "violet";
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.theme = next;
+    }
+    onThemeChange?.(next);
+  };
+
+  if (typeof mq.addEventListener === "function") {
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
+  }
+  return () => {};
 }
 
 export function applyTheme(theme: ThemeId): void {
@@ -28,7 +72,10 @@ export function applyTheme(theme: ThemeId): void {
     const root = document.documentElement;
     root.classList.add("theme-changing");
     root.dataset.theme = theme;
-    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.requestAnimationFrame === "function"
+    ) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
           root.classList.remove("theme-changing");

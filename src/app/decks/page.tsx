@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowLeft,
   Loader2,
@@ -15,6 +15,14 @@ import {
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { Skeleton } from "@/components/Skeleton";
+import {
+  AI_FETCH_TIMEOUT_MS,
+  DEFAULT_FETCH_TIMEOUT_MS,
+  fetchWithTimeout,
+  getFriendlyFetchError,
+} from "@/lib/fetch-with-timeout";
+
+const DECKS_SEARCH_STORAGE_KEY = "studybuddy_decks_search";
 
 interface DecksResponse {
   user: { id: string; name: string; email: string };
@@ -43,21 +51,41 @@ export default function DecksPage() {
     deckId: string;
     type: "retake" | "regenerate";
   } | null>(null);
+  const actionLockRef = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.sessionStorage?.getItem(DECKS_SEARCH_STORAGE_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (searchQuery) {
+        window.sessionStorage?.setItem(DECKS_SEARCH_STORAGE_KEY, searchQuery);
+      } else {
+        window.sessionStorage?.removeItem(DECKS_SEARCH_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [searchQuery]);
 
   async function loadDecks() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/decks", { cache: "no-store" });
+      const res = await fetchWithTimeout("/api/decks", { cache: "no-store" });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? "Failed to load saved decks.");
       }
       setData((await res.json()) as DecksResponse);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load saved decks.");
+      setError(getFriendlyFetchError(err, "Unable to load saved decks."));
     } finally {
       setLoading(false);
     }
@@ -71,13 +99,15 @@ export default function DecksPage() {
     deckId: string,
     type: "retake" | "regenerate"
   ) {
-    if (busyAction) return;
+    if (busyAction || actionLockRef.current) return;
+    actionLockRef.current = true;
     setBusyAction({ deckId, type });
     setActionError(null);
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/decks/${encodeURIComponent(deckId)}/${type}`,
-        { method: "POST" }
+        { method: "POST" },
+        type === "regenerate" ? AI_FETCH_TIMEOUT_MS : DEFAULT_FETCH_TIMEOUT_MS
       );
       const body = (await res.json().catch(() => ({}))) as {
         sessionId?: string;
@@ -94,8 +124,9 @@ export default function DecksPage() {
       router.push(`/quiz/${body.sessionId}`);
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : "Action failed. Please try again."
+        getFriendlyFetchError(err, "Action failed. Please try again.")
       );
+      actionLockRef.current = false;
       setBusyAction(null);
     }
   }
@@ -123,7 +154,7 @@ export default function DecksPage() {
             Dashboard
           </Link>
           <div className="min-w-0 space-y-1">
-            <h1 className="text-balance break-words text-[28px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[32px]">
+            <h1 className="text-balance break-words text-[1.75rem] leading-[1.15] font-medium tracking-[-0.01em] text-foreground sm:text-[2rem]">
               Saved study decks
             </h1>
             <p className="max-w-[65ch] text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -261,7 +292,7 @@ export default function DecksPage() {
 
                 {filteredDecks.length === 0 ? (
                   <div className="animate-card-enter rounded-[12px] border border-border bg-card p-8 text-center">
-                    <p className="text-sm font-medium text-foreground">
+                    <p className="break-words [overflow-wrap:anywhere] text-sm font-medium text-foreground">
                       No decks match &ldquo;{searchQuery.trim()}&rdquo;
                     </p>
                     <button

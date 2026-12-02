@@ -285,7 +285,7 @@ export function CornerBuddy({
     variant === "fixed"
       ? "relative flex w-full flex-col items-stretch gap-2 lg:fixed lg:bottom-6 lg:right-6 lg:z-40 lg:w-full lg:max-w-sm lg:items-end"
       : isSidebar
-        ? "relative flex w-full flex-col items-stretch gap-2 lg:sticky lg:top-24 lg:flex-col-reverse lg:items-center lg:gap-5 lg:rounded-[12px] lg:border lg:border-border lg:bg-card lg:p-6"
+        ? "relative flex w-full flex-col items-stretch gap-2 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:flex-col-reverse lg:items-center lg:gap-5 lg:rounded-[12px] lg:border lg:border-border lg:bg-card lg:p-6"
         : "flex w-full flex-col items-center gap-3 sm:items-end";
 
   const headerControls = (
@@ -373,8 +373,8 @@ export function CornerBuddy({
         {isBubbleOpen && (
           <p
             key={trimmedDialogue}
-            className={`animate-bubble-in ${bubbleOriginClass} max-h-40 max-w-[65ch] overflow-y-auto text-left text-pretty text-sm leading-relaxed font-semibold text-foreground sm:max-h-48 ${
-              isSidebar ? "lg:max-h-none lg:overflow-visible lg:text-[15px]" : ""
+            className={`animate-bubble-in ${bubbleOriginClass} max-h-40 max-w-[65ch] overflow-y-auto break-words [overflow-wrap:anywhere] text-left text-pretty text-sm leading-relaxed font-semibold text-foreground sm:max-h-48 ${
+              isSidebar ? "lg:max-h-none lg:overflow-visible lg:text-[0.9375rem]" : ""
             }`}
           >
             {trimmedDialogue}

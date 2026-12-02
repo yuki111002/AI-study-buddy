@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, PlusCircle, Settings } from "lucide-react";
 import { useEffect, type MouseEvent } from "react";
-import { getStoredTheme } from "@/lib/theme";
+import { getStoredTheme, subscribeSystemTheme } from "@/lib/theme";
 
 export function AppNav({
   userName: _userName,
@@ -19,6 +19,7 @@ export function AppNav({
 
   useEffect(() => {
     document.documentElement.dataset.theme = getStoredTheme();
+    return subscribeSystemTheme();
   }, []);
 
   function handleLinkClick(href: string) {
@@ -42,11 +43,11 @@ export function AppNav({
   const isSettings = pathname === "/settings";
 
   return (
-    <header className="sticky top-3 z-30 mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-[1600px] items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md sm:top-4 sm:mt-4 sm:w-[calc(100%-3rem)] sm:gap-4 sm:px-6">
+    <header className="app-nav-header sticky top-3 z-30 mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-[1600px] items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md sm:top-4 sm:mt-4 sm:w-[calc(100%-3rem)] sm:gap-4 sm:px-6">
       <Link
         href="/dashboard"
         onClick={handleLinkClick("/dashboard")}
-        className="inline-flex min-h-11 min-w-0 items-center gap-2 text-[15px] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        className="inline-flex min-h-11 min-w-0 items-center gap-2 text-[0.9375rem] leading-none font-semibold tracking-normal text-foreground transition-colors duration-150 ease-out hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         <img
           src="/StudyBuddy-logo.jpg"
